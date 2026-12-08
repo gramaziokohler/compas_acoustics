@@ -17,8 +17,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # a release (its pull request and its merge) changes only the version and the changelog (release-check
+  # fails any other change), so its code is main's last commit, which this workflow tested on push:
+  # the tests skip it, and release.yml checks that run instead
   release-change:
-    name: Detect release merge
+    name: Detect release
     runs-on: ubuntu-latest
     outputs:
       is-release: ${{ steps.release.outputs.is-release }}
@@ -28,7 +31,7 @@ jobs:
 
   build:
     needs: release-change
-    if: github.event_name == 'pull_request' || needs.release-change.outputs.is-release != 'true'
+    if: needs.release-change.outputs.is-release != 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -54,7 +57,7 @@ jobs:
 
   slow:
     needs: release-change
-    if: github.event_name == 'pull_request' || needs.release-change.outputs.is-release != 'true'
+    if: needs.release-change.outputs.is-release != 'true'
     runs-on: ubuntu-24.04
     env:
       PYTEST_ADDOPTS: "-n auto -m slow"
@@ -68,7 +71,7 @@ jobs:
 
   grasshopper-plugin-test:
     needs: release-change
-    if: github.event_name == 'pull_request' || needs.release-change.outputs.is-release != 'true'
+    if: needs.release-change.outputs.is-release != 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7.0.1

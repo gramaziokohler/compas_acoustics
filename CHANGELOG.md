@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Releases are faster. A release changes only the version and the changelog, so its code is main's last commit, which `build.yml` tests on push. The release pull request no longer runs the tests, and `release.yml` checks that `build.yml` passed on main's last commit instead of running the test matrix again. It builds the package and the .proto assets while it checks.
+
 * The shoebox example (`simple_simulation_shoebox.ghx` and `.py`) has one source and one receiver facing each other instead of two of each facing +x; its pages and images follow.
 
 * `capture_grasshopper.py` captures the component screenshots only, Plot 2D with the T30 of the Python shoebox example instead of empty; the example images are made by hand.

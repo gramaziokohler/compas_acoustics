@@ -20,29 +20,53 @@ jobs:
       - uses: compas-dev/compas-actions/release-check@v1
         id: release
 
-  build:
+  # main's last commit before the merge holds the release's code (release-check fails any change but the version
+  # and the changelog), and build.yml tested it on push: the release goes on only if that run passed.
+  # After a flaky failure, re-run the failed jobs of that build run, then the failed jobs of this one
+  tested:
+    name: Check main's tests
     needs: release
     if: needs.release.outputs.is-release == 'true'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # ubuntu-latest (26.04) has no Python 3.9 in actions/setup-python; 24.04 has
-        os: [ubuntu-24.04, macos-latest, windows-latest]
-        # 3.9 is the Python of Rhino 8
-        python: ["3.9", "3.10", "3.11", "3.12"]
-        exclude:
-          - os: macos-latest
-            python: "3.9"
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event.before }}
     steps:
-      - uses: compas-dev/compas-actions/ci@v1
-        with:
-          python-version: ${{ matrix.python }}
-          management-tool: uv
-          invoke-tasks: lint test
+      - name: Wait for build.yml on main's last commit and check that it passed
+        shell: bash
+        run: |
+          # a release merged right after another merge finds its build still running: wait up to 45 minutes
+          deadline=$((SECONDS + 45 * 60))
+          while true; do
+            run=$(gh api "repos/$REPO/actions/workflows/build.yml/runs?head_sha=$SHA&event=push&per_page=1" \
+              --jq '.workflow_runs[0] // empty | "\(.status) \(.conclusion) \(.html_url)"')
+            if [[ -z "$run" ]]; then
+              echo "::error::build.yml has no run on main's commit $SHA"
+              exit 1
+            fi
+            read -r status conclusion url <<< "$run"
+            if [[ "$status" == completed ]]; then
+              if [[ "$conclusion" == success ]]; then
+                echo "build.yml passed on $SHA: $url"
+                exit 0
+              fi
+              echo "::error::build.yml on main's commit $SHA ended in $conclusion: $url"
+              exit 1
+            fi
+            if (( SECONDS > deadline )); then
+              echo "::error::build.yml on main's commit $SHA is still $status after 45 minutes: $url"
+              exit 1
+            fi
+            echo "build.yml on $SHA is $status, checking again in 30 s: $url"
+            sleep 30
+          done
 
+  # prepare and proto-assets build alongside the check of main's tests; only publish waits for both
   prepare:
-    needs: [release, build]
+    needs: release
     if: needs.release.outputs.is-release == 'true'
     # pre-build syncs the pyproject.toml authors from CITATION.cff; the protobuf bindings are committed
     runs-on: windows-latest
@@ -55,7 +79,7 @@ jobs:
 
   # the .proto bundle and the bindings of each language: compas_acoustics owns its schema, so it publishes them
   proto-assets:
-    needs: [release, build]
+    needs: release
     if: needs.release.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -70,7 +94,7 @@ jobs:
 
   # PyPI Trusted Publishing: owner gramaziokohler, repo compas_acoustics, workflow release.yml, environment pypi
   publish:
-    needs: [release, prepare]
+    needs: [release, tested, prepare]
     if: needs.release.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     environment: pypi
