@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+
+* Added `smooth_diffraction` to `Binaural` and `Ambisonics` (default False, the responses as before): with True the UDFA diffracted paths render 6-15x faster. Each path's transfer and band magnitude are evaluated on 2048 geometric knots and interpolated onto the FFT bins (`render_transfers(..., smooth=True)`, `encode_diffraction(..., smooth=True)`), and the delay's phase is built from two short tables. The encoded early part changes by about -100 dB.
+
 ### Changed
 
 * The introduction page is `index.md` again, so each version of the documentation has a landing page: since 0.2.1, the site root and `latest/` returned 404.
