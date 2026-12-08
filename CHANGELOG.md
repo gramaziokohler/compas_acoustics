@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Removed
+
+
+## [0.2.2] 2026-12-08
+
+### Added
+
+### Changed
+
 * The introduction page is `index.md` again, so each version of the documentation has a landing page: since 0.2.1, the site root and `latest/` returned 404.
 
 ### Removed
