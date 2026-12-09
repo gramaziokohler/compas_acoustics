@@ -201,6 +201,24 @@ class Scene(_PackageDtype, Data):
                 out[f"{ir.receiver.guid}_{ir.source.guid}"] = ir
         return out
 
+    def check(self):
+        """Check the room geometry before a simulation: whether it closes, which edges stop it, and how many faces it has.
+
+        Returns
+        -------
+        :class:`~compas_acoustics.room.check.ModelCheck`
+            Print it for a report. A room that does not close is reported, not warned about.
+
+        Examples
+        --------
+        >>> check = scene.check()  # doctest: +SKIP
+        >>> check.is_closed, check.face_count  # doctest: +SKIP
+        (True, 6)
+        """
+        from compas_acoustics.room.check import ModelCheck
+
+        return ModelCheck.of(self)
+
     def simulate(self, method) -> dict:
         """Run a simulation method at :attr:`sampling_rate` and store its responses on the IR graph under its name.
 
