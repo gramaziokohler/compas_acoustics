@@ -58,6 +58,22 @@ namespace CompasAcoustics.Grasshopper
         protected void SetResponses(IGH_DataAccess access, SceneGoo scene) =>
             access.SetDataList(Output, Passed(_last.GetValueOrDefault(access.Iteration), scene));
 
+        /// <summary>
+        /// Whether the scene's room is open: then the component says so, passes on the earlier responses as Hold does and does
+        /// not run. A room the worker can't say anything of (no check, or one without closedness) does not block.
+        /// </summary>
+        protected bool Refuses(IGH_DataAccess access, SceneGoo scene)
+        {
+            var check = SceneChecks.Cached(scene.Value) ?? SceneChecks.Of(Worker, scene.Value);
+            if (check?.IsClosed != false)
+                return false;
+            var text = check.HasBoundary ? $"scene is open at {check.OpenEdges.Count} edges: close it to run" : "scene has no boundary surfaces: close it to run";
+            Error(text);
+            Status(text);
+            SetResponses(access, scene);
+            return true;
+        }
+
         /// <summary>Say what the last run was and pass on its responses, without starting a run.</summary>
         protected void Hold(IGH_DataAccess access, SceneGoo scene)
         {
@@ -71,6 +87,8 @@ namespace CompasAcoustics.Grasshopper
         /// </summary>
         protected void Simulate(IGH_DataAccess access, SceneGoo scene, Background request)
         {
+            if (Refuses(access, scene))
+                return;
             var iteration = access.Iteration;
             bool Changed(LastResult last) => last.Key != request.Key;
             (string text, bool changed)? shown = null;

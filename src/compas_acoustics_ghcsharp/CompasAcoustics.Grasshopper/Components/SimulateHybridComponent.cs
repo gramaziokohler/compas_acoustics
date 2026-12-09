@@ -134,6 +134,8 @@ namespace CompasAcoustics.Grasshopper
             // the guid check below passes a reference kept from an earlier model when Source and Receiver did not solve again
             if (reference != null && HybridRun.Stale(reference, scene))
             {
+                if (Refuses(access, scene))
+                    return;
                 Hold(access, scene);
                 if (Value<bool>(access, "run") == true || Pressed("run"))
                 {

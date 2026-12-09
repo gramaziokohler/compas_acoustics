@@ -42,6 +42,8 @@ A simulation takes seconds to minutes, and Grasshopper recomputes a component on
 starts only when you press Run. Until then it passes on the responses of the last run. When the scene differs from the
 one of the last run, the message reads "model changed, rerun the simulation".
 
+Simulate Binaural does not run while the scene's room is open, and the Scene component shows where it is open.
+
 ### Order of the responses
 
 `irs` holds one response per source and receiver: receiver by receiver, with the sources in scene order within each.
