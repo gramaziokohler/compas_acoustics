@@ -100,6 +100,41 @@ namespace CompasAcoustics.Grasshopper.Tests
         }
 
         [Fact]
+        public void Of_DoesNotKeepAFallback_SoAnUpgradedWorkerIsAskedAgain()
+        {
+            var upgraded = false;
+            var worker = Answering(path => path == "/api/check_scene" && !upgraded
+                ? FakeHandler.Answer(HttpStatusCode.NotFound, new Dictionary<string, object?> { ["error"] = "check_scene is not part of the compas_acoustics worker API." })
+                : path == "/api/room_measures"
+                    ? FakeHandler.Result(new Dictionary<string, object?> { ["volume"] = null, ["area"] = 98.0 })
+                    : Check(null, null, closed: false, edges: FourEdges()));
+            Assert.Null(SceneChecks.Of(worker, new SceneData { Name = "room" })!.IsClosed);
+            Assert.Null(SceneChecks.Cached(new SceneData { Name = "room" }));
+            upgraded = true;
+            Assert.False(SceneChecks.Of(worker, new SceneData { Name = "room" })!.IsClosed);
+            Assert.Equal(new[] { "/api/check_scene", "/api/room_measures", "/api/check_scene" }, _calls);
+            Assert.NotNull(SceneChecks.Cached(new SceneData { Name = "room" }));
+        }
+
+        [Fact]
+        public void TheStripsTones_AreReadableOnTheWarningAndErrorBodies()
+        {
+            var black = System.Drawing.Color.Black.ToArgb();
+            // Rhino loads the skin at start; outside it the palettes are Grasshopper's defaults once loaded
+            if (global::Grasshopper.GUI.Canvas.GH_Skin.palette_warning_standard == null)
+                global::Grasshopper.GUI.Canvas.GH_Skin.LoadSkin();
+            var fills = new[] { global::Grasshopper.GUI.Canvas.GH_Skin.palette_warning_standard.Fill.ToArgb(), global::Grasshopper.GUI.Canvas.GH_Skin.palette_error_standard.Fill.ToArgb() };
+            Assert.Equal(black, SceneUi.ToneColor(StripTone.Normal).ToArgb());
+            foreach (var tone in new[] { StripTone.Warning, StripTone.Error })
+            {
+                var color = SceneUi.ToneColor(tone).ToArgb();
+                Assert.NotEqual(black, color);
+                Assert.DoesNotContain(color, fills);
+            }
+            Assert.NotEqual(SceneUi.ToneColor(StripTone.Warning).ToArgb(), SceneUi.ToneColor(StripTone.Error).ToArgb());
+        }
+
+        [Fact]
         public void Of_IsNull_WithNoWorker()
         {
             var worker = new Worker(new FakeStarter(), (uri, token) => new WorkerClient(uri, token), name => null, _home, TimeSpan.Zero);

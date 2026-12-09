@@ -16,7 +16,10 @@ namespace CompasAcoustics.Grasshopper
     public sealed record SceneCheck(double? Volume, double? Area, bool? IsClosed, bool HasBoundary,
         IReadOnlyList<Line> OpenEdges, int? FaceCount, int? DrawnFaceCount, bool TooManyFaces);
 
-    /// <summary>The checks of the scenes, by a hash of their bytes: the Scene component and the Simulate components ask the worker once per scene.</summary>
+    /// <summary>
+    /// The checks of the scenes, by a hash of their bytes: the Scene component and the Simulate components ask the worker once
+    /// per scene. Only a check that says whether the room closes is kept.
+    /// </summary>
     internal static class SceneChecks
     {
         // a few scenes at most are in play at once; the cache starts over past this many
@@ -32,8 +35,9 @@ namespace CompasAcoustics.Grasshopper
             if (Checks.TryGetValue(hash, out var known))
                 return known;
             var check = Ask(worker, scene);
-            if (check == null)
-                return null;
+            // a fallback from a worker older than check_scene is not kept: once the worker is upgraded, it is asked again
+            if (check is not { IsClosed: not null })
+                return check;
             if (Checks.Count >= Kept)
                 Checks.Clear();
             Checks[hash] = check;
