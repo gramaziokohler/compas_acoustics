@@ -59,6 +59,7 @@ __all__ = [
     "make_acoustic_object",
     "make_scene",
     "room_measures",
+    "check_scene",
     "analysis",
     "auralise",
     "save_impulse_responses",
@@ -235,6 +236,29 @@ def room_measures(scene):
         # a scene without surfaces
         return {"volume": None, "area": None}
     return {"volume": float(geometry.volume) if geometry.is_closed else None, "area": geometry.surface_area}
+
+
+def check_scene(scene):
+    """What ``scene``'s room looks like before a simulation, from :meth:`Scene.check <compas_acoustics.Scene.check>`.
+
+    Returns
+    -------
+    dict
+        ``volume`` and ``area`` (m3, m2; None unless the room closes), ``is_closed``, ``has_boundary``, ``open_edges``
+        (one ``[x0, y0, z0, x1, y1, z1]`` per edge that stops the room closing), ``face_count``,
+        ``drawn_face_count`` and ``too_many_faces``.
+    """
+    check = scene.check()
+    return {
+        "volume": None if check.volume is None else float(check.volume),
+        "area": None if check.area is None else float(check.area),
+        "is_closed": bool(check.is_closed),
+        "has_boundary": bool(check.has_boundary),
+        "open_edges": [[float(c) for c in (*line.start, *line.end)] for line in check.open_edges],
+        "face_count": int(check.face_count),
+        "drawn_face_count": int(check.drawn_face_count),
+        "too_many_faces": bool(check.too_many_faces),
+    }
 
 
 # =============================================================================

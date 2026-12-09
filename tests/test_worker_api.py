@@ -26,6 +26,9 @@ from compas_acoustics.auraliser import Auraliser
 from compas_acoustics.pb import plain
 from compas_acoustics.worker import api
 
+from .model_check_scenes import closed_scene
+from .model_check_scenes import scene_missing_one_wall
+
 #: The geometric method casts its rays with trimesh and embreex, the lab extra (Python >= 3.11)
 needs_raycaster = pytest.mark.skipif(
     importlib.util.find_spec("trimesh") is None or importlib.util.find_spec("embreex") is None,
@@ -57,7 +60,7 @@ def box_mesh():
 
 
 def test_every_function_the_service_serves_is_listed():
-    for name in ("materials_library", "material_from_name", "make_material", "make_source", "make_receiver", "make_acoustic_object", "make_scene", "room_measures"):
+    for name in ("materials_library", "material_from_name", "make_material", "make_source", "make_receiver", "make_acoustic_object", "make_scene", "room_measures", "check_scene"):
         assert name in api.__all__
 
 
@@ -157,6 +160,17 @@ def test_room_measures_are_the_simulations_volume_and_area():
     measures = call("room_measures", open_)
     assert measures["volume"] is None and measures["area"] == pytest.approx(1.0)
     assert call("room_measures", Scene("empty")) == {"volume": None, "area": None}
+
+
+def test_check_scene_reports_closedness_edges_and_faces():
+    closed = call("check_scene", closed_scene())
+    assert closed["is_closed"] and closed["open_edges"] == [] and closed["face_count"] == 6
+    assert closed["volume"] == pytest.approx(105.0) and closed["too_many_faces"] is False
+    open_ = call("check_scene", scene_missing_one_wall())
+    assert not open_["is_closed"] and len(open_["open_edges"]) == 4 and all(len(e) == 6 for e in open_["open_edges"])
+    empty = call("check_scene", Scene("empty"))
+    assert empty == {"volume": None, "area": None, "is_closed": False, "has_boundary": False, "open_edges": [],
+                     "face_count": 0, "drawn_face_count": 0, "too_many_faces": False}
 
 
 # ---------------------------------------------------------------------------
