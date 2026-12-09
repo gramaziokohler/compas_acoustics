@@ -1,5 +1,7 @@
 import warnings
 
+import pytest
+
 from compas.geometry import Line
 
 from compas_acoustics import Scene
@@ -52,3 +54,24 @@ def test_an_empty_scene_checks_as_open_without_surfaces():
     check = Scene("empty").check()
     assert not check.is_closed and check.face_count == 0 and check.volume is None
     assert "the scene has no acoustic surfaces" in str(check)
+
+
+def test_an_object_without_a_material_raises_its_own_error():
+    from compas.datastructures import Mesh
+
+    from compas_acoustics import AcousticObject
+
+    scene = Scene("bare")
+    mesh = Mesh.from_vertices_and_faces([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], [[0, 1, 2, 3]])
+    scene.add_acoustic_object(AcousticObject(mesh, None, name="bare_floor"))
+    with pytest.raises(ValueError, match="'bare_floor' has no material"):
+        scene.check()
+
+
+def test_two_different_materials_with_one_name_raise_their_own_error():
+    from compas_acoustics import AcousticMaterial
+
+    scene = closed_scene()
+    scene.acoustic_objects[0].material = AcousticMaterial("wall", 0.5, 0.1)
+    with pytest.raises(ValueError, match="material names must be unique"):
+        scene.check()

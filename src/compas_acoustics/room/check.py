@@ -64,15 +64,20 @@ class ModelCheck:
         Returns
         -------
         :class:`ModelCheck`
-            A scene without acoustic surfaces checks as open, with no faces.
+            A scene without acoustic objects checks as open, with no faces.
+
+        Raises
+        ------
+        ValueError
+            If the scene's geometry is invalid (an object without a material, two different materials with one
+            name, a face of zero area), as :meth:`RoomGeometry.from_scene` raises it.
         """
-        try:
-            with warnings.catch_warnings():
-                # the check reports an open room; other warnings (units, collapsed faces) still reach the user
-                warnings.filterwarnings("ignore", message="The boundary surfaces do not close|The scene has no boundary surfaces")
-                geometry = RoomGeometry.from_scene(scene)
-        except ValueError:
+        if not scene.acoustic_objects:
             return cls(is_closed=False, open_edges=(), face_count=0, drawn_face_count=0, has_boundary=False)
+        with warnings.catch_warnings():
+            # the check reports an open room; other warnings (units, collapsed faces) still reach the user
+            warnings.filterwarnings("ignore", message="The boundary surfaces do not close|The scene has no boundary surfaces")
+            geometry = RoomGeometry.from_scene(scene)
         return cls(
             is_closed=geometry.is_closed,
             open_edges=tuple(Line(list(a), list(b)) for a, b in geometry.open_edges),
