@@ -260,7 +260,6 @@ class _HybridMethod(SimulationMethod):
     @staticmethod
     def _check(context: SimulationContext) -> None:
         fs = context.sampling_rate
-        geometry = context.geometry
         if fs <= 2.0 * 8000.0 * np.sqrt(2.0):
             raise ValueError(f"the hybrid method needs a sample rate above 22627 Hz, got {fs}: the 8 kHz octave's upper edge must lie below Nyquist for the decay estimator")
         if context.outside:
