@@ -541,6 +541,8 @@ class RayField(_PackageDtype, Data):
         from compas.colors import Color
         from compas_viewer import Viewer
 
+        from compas_acoustics.scene import _add_scene_to_viewer
+
         if color is None:
             color = Color.blue()
         if scattered_color is None:
@@ -553,7 +555,7 @@ class RayField(_PackageDtype, Data):
             viewer.scene.remove(sceneobject, rebuild_buffers=False)
 
         if scene is not None:
-            self._add_scene_to_viewer(viewer, scene)
+            _add_scene_to_viewer(viewer, scene)
 
         field = self.truncated(reflection_order=reflection_order, travel_time_ms=travel_time_ms)
 
@@ -574,19 +576,6 @@ class RayField(_PackageDtype, Data):
             viewer.show()
 
         return viewer
-
-    @staticmethod
-    def _add_scene_to_viewer(viewer, scene) -> None:
-        from compas.colors import Color
-
-        for acoustic_object in scene.acoustic_objects:
-            viewer.scene.add(acoustic_object.acoustic_geometry, name=acoustic_object.name, opacity=0.5)
-
-        for source in scene.sources:
-            viewer.scene.add(Point(*source.position), name=source.name, pointcolor=Color.green(), pointsize=40)
-
-        for receiver in scene.receivers:
-            viewer.scene.add(Point(*receiver.position), name=receiver.name, pointcolor=Color.red(), pointsize=40)
 
 
 def _basis(axis, label):

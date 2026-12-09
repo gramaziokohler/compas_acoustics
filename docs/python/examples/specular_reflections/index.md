@@ -49,22 +49,11 @@ scene.add_acoustic_objects(room)
 ### Third step: check the scene
 
 Before we go on, let's look at the scene. The COMPAS viewer shows the room, the source in green and the receiver in
-red. These lines only serve this check, so the whole script at the end leaves them out. Close the viewer to let the
-script go on.
+red, and it marks any open edge of the room in red. This line only serves this check, so the whole script at the end
+leaves it out. Close the viewer to let the script go on.
 
 ```python
-from compas.colors import Color
-from compas.geometry import Point
-from compas_viewer import Viewer
-
-viewer = Viewer()
-for acoustic_object in scene.acoustic_objects:
-    viewer.scene.add(acoustic_object.acoustic_geometry, name=acoustic_object.name, opacity=0.5)
-for source in scene.sources:
-    viewer.scene.add(Point(*source.position), name=source.name, pointcolor=Color.green(), pointsize=40)
-for receiver in scene.receivers:
-    viewer.scene.add(Point(*receiver.position), name=receiver.name, pointcolor=Color.red(), pointsize=40)
-viewer.show()
+scene.display_in_viewer()
 ```
 
 ![The room, the source and the receiver in the COMPAS viewer](scene.png)
