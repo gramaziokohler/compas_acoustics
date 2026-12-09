@@ -68,6 +68,8 @@ namespace CompasAcoustics.Grasshopper
             if (check?.IsClosed != false)
                 return false;
             var text = check.HasBoundary ? $"scene is open at {check.OpenEdges.Count} edges: close it to run" : "scene has no boundary surfaces: close it to run";
+            // a run started while the room was closed stops; its input stays cancelled, and Run starts a new one
+            Runs.CancelAll();
             Error(text);
             Status(text);
             SetResponses(access, scene);

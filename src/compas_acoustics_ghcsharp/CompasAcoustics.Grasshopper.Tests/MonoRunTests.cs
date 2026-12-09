@@ -16,6 +16,8 @@ namespace CompasAcoustics.Grasshopper.Tests
         private readonly List<string> _calls = new();
         // what /api/check_scene answers; null answers like the other paths, without is_closed (an unknown check)
         private Func<HttpResponseMessage>? _check;
+        // when set, /api/simulate answers only once it is set
+        private System.Threading.ManualResetEventSlim? _gate;
         private readonly string _home = Directory.CreateTempSubdirectory("compas_acoustics_home_").FullName;
 
         public MonoRunTests()
@@ -44,6 +46,8 @@ namespace CompasAcoustics.Grasshopper.Tests
             _calls.Add(path);
             if (path == "/api/check_scene" && _check != null)
                 return _check();
+            if (path == "/api/simulate")
+                _gate?.Wait(TimeSpan.FromSeconds(5));
             var response = new ImpulseResponseData
             {
                 Source = new SourceData { Guid = "a-s0", Name = "s0" }, Receiver = new ReceiverData { Guid = "r0", Name = "r0" },
@@ -127,6 +131,33 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Equal("scene is open at 4 edges: close it to run", Assert.Single(mono.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
             Assert.False(mono.Runs.AnyRunning);
             Assert.DoesNotContain("/api/simulate", _calls);
+        }
+
+        [Fact]
+        public void ARunInProgress_IsCancelledWhenTheSceneOpens_AndRunsAgainOnceItCloses()
+        {
+            _gate = new System.Threading.ManualResetEventSlim(false);
+            try
+            {
+                var mono = new SimulateMonoComponent();
+                Solve(mono, Access(run: true));
+                Assert.True(mono.Runs.AnyRunning);
+                _check = () => Check(false, edges: 4);
+                SceneChecks.Clear();
+                Solve(mono, Access("b"));
+                Assert.False(mono.Runs.AnyRunning);
+                Assert.Equal("scene is open at 4 edges: close it to run", Assert.Single(mono.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
+                _check = () => Check(true);
+                SceneChecks.Clear();
+                Solve(mono, Access("c", run: true));
+                Assert.True(mono.Runs.AnyRunning);
+                _gate.Set();
+                WaitForTheRun(mono);
+            }
+            finally
+            {
+                _gate.Set();
+            }
         }
 
         [Fact]
