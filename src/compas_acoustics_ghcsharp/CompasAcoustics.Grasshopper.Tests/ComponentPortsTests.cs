@@ -24,7 +24,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Equal(GH_ParamAccess.list, probe.Params.Input[0].Access);
             Assert.Equal(GH_DataMapping.Flatten, probe.Params.Input[0].DataMapping);
             Assert.True(probe.Params.Input[3].Optional);
-            Assert.Equal(new[] { "scene" }, probe.Params.Output.Select(p => p.Name).ToArray());
+            Assert.Equal(new[] { "scene", "open_edges" }, probe.Params.Output.Select(p => p.Name).ToArray());
         }
     
         [Fact]

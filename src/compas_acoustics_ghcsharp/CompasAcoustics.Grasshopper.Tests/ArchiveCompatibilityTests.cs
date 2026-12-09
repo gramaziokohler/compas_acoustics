@@ -430,6 +430,19 @@ namespace CompasAcoustics.Grasshopper.Tests
         }
 
         [Fact]
+        public void ASceneSavedBeforeItsOpenEdgesOutput_ReadsWithoutAMissingOutput_AndHasTheEdges()
+        {
+            var old = new RoomSceneComponent();
+            old.Params.UnregisterOutputParameter(old.Params.Output.Single(p => p.Name == "open_edges"));
+            var fresh = new RoomSceneComponent();
+            var (back, read) = SaveThenRead(old, fresh);
+            Assert.True(read);
+            Assert.Empty(Errors(back));
+            Assert.Equal(new[] { "scene", "open_edges" }, fresh.Params.Output.Select(p => p.Name).ToArray());
+            Assert.Equal(old.Params.Output[0].InstanceGuid, fresh.Params.Output[0].InstanceGuid);
+        }
+
+        [Fact]
         public void AnAnalyseSavedWithItsControlPortsHidden_KeepsTheChosenIndicesAndTheLayout()
         {
             var saved = new AnalyseIrComponent();

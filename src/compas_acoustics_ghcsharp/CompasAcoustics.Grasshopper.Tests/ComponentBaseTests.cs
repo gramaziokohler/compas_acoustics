@@ -42,7 +42,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.False(objects.Optional);
             Assert.Equal("ghdoc", objects.TypeHint);
             Assert.True(model.Inputs[3].Optional);
-            Assert.Equal(new[] { "scene" }, model.Outputs.Select(o => o.Name).ToArray());
+            Assert.Equal(new[] { "scene", "open_edges" }, model.Outputs.Select(o => o.Name).ToArray());
         }
 
         [Fact]
