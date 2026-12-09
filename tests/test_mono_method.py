@@ -151,11 +151,10 @@ def test_a_vertical_receiver_still_ray_traces():
     assert len(scene.simulate(Mono(image_source_order=1, ray_tracing=True, n_rays=500, duration=0.2))) == 1
 
 
-def test_an_open_scene_still_ray_traces():
-    with pytest.warns(UserWarning):
-        scene = simulator(leaves=5)
-        rirs = scene.simulate(Mono(image_source_order=1, ray_tracing=True, n_rays=500, duration=0.2))
-    assert all(np.all(np.isfinite(ir.ir)) for ir in rirs.values())
+def test_an_open_scene_is_refused():
+    scene = simulator(leaves=5)
+    with pytest.raises(ValueError, match="The room is open at 4 edges"):
+        scene.simulate(Mono(image_source_order=1, ray_tracing=True, n_rays=500, duration=0.2))
 
 
 # ---------------------------------------------------------- the method --

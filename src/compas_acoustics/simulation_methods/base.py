@@ -79,6 +79,19 @@ class SimulationContext:
     def from_scene(cls, scene) -> "SimulationContext":
         """The scene's room at its sampling rate, and the sources and receivers inside it (the others warn)."""
         geometry = RoomGeometry.from_scene(scene)
+        if not geometry.is_closed:
+            if "boundary" not in geometry.face_roles:
+                raise ValueError("The scene has no boundary surfaces (role='boundary'): close the room to simulate.")
+            n = len(geometry.open_edges)
+            raise ValueError(f"The room is open at {n} edges: close it to simulate. scene.check() lists them.")
+        from compas_acoustics.room import check
+
+        if geometry.face_count > check.FACE_COUNT_LIMIT:
+            warnings.warn(
+                f"The room has {geometry.face_count} faces (from {geometry.drawn_face_count} drawn): simulations will be slow. Simplify the model.",
+                UserWarning,
+                stacklevel=3,
+            )
         sources, receivers, outside = [], [], []
         for kind, items, inside in (("Source", scene.sources, sources), ("Receiver", scene.receivers, receivers)):
             for item in items:

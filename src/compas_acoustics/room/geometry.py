@@ -470,7 +470,7 @@ def _oriented_boundary(vertices: np.ndarray, faces, groups):
         else:
             message = "The scene has no boundary surfaces (role='boundary'). "
         warnings.warn(
-            message + "Every point outside the obstacles is simulated (an open field); the hybrid method needs a closed room.",
+            message + "Simulations need a closed room; scene.check() lists the open edges.",
             UserWarning,
             stacklevel=4,
         )

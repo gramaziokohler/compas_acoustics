@@ -160,21 +160,6 @@ def test_an_open_panel_does_not_make_points_outside():
     assert g.is_inside([2.0, 2.0, 1.5]) and g.is_inside([4.0, 2.0, 1.5])
 
 
-def test_a_scene_of_obstacles_only_is_an_open_field():
-    from compas_acoustics import Receiver
-    from compas_acoustics import Source
-    from compas_acoustics.simulation_methods import Mono
-
-    scene = Scene("field")
-    for name, corners in (("a", [[0, 0, 0], [4, 0, 0], [4, 0, 3], [0, 0, 3]]), ("b", [[0, 0, 0], [0, 4, 0], [0, 4, 3], [0, 0, 3]])):
-        scene.add_acoustic_object(AcousticObject(Mesh.from_vertices_and_faces(corners, [[0, 1, 2, 3]]), WALL, name=name, role="obstacle"))
-    scene.add_source(Source("s", 1, 1, 1.5))
-    scene.add_receiver(Receiver("r", 3, 2, 1.5))
-    with pytest.warns(UserWarning, match="no boundary surfaces"):
-        rirs = scene.simulate(Mono(image_source_order=2, ray_tracing=False))
-    assert len(rirs) == 1
-
-
 def test_too_few_walls_for_pyroomacoustics_is_a_clear_error():
     scene = Scene("ground")
     ground = Mesh.from_vertices_and_faces([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], [[0, 1, 2, 3]])

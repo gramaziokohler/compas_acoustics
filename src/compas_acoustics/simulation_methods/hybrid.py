@@ -263,9 +263,6 @@ class _HybridMethod(SimulationMethod):
         geometry = context.geometry
         if fs <= 2.0 * 8000.0 * np.sqrt(2.0):
             raise ValueError(f"the hybrid method needs a sample rate above 22627 Hz, got {fs}: the 8 kHz octave's upper edge must lie below Nyquist for the decay estimator")
-        if not geometry.is_closed:
-            where = f"; first open edge from {geometry.open_edge[0]} to {geometry.open_edge[1]}" if geometry.open_edge else ""
-            raise ValueError(f"the hybrid method needs boundary surfaces that close a volume{where}.")
         if context.outside:
             # in a closed room a point outside is a modelling error
             raise ValueError(f"the hybrid method: {context.outside} lie outside the room")
