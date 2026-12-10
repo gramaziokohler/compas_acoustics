@@ -72,6 +72,13 @@ def test_a_room_wound_inward_is_turned_outward():
     assert_outward(g)
 
 
+def test_the_open_room_warning_points_to_both_the_scene_component_and_scene_check():
+    # the worker relays it to Grasshopper, where scene.check() is out of reach
+    with pytest.warns(UserWarning, match=r"Simulations need a closed room; the Scene component and scene\.check\(\) show the open edges\.") as caught:
+        RoomGeometry.from_scene(scene_of(*shoebox_leaves()[:-1]))
+    assert "do not close a volume" in str(caught[0].message)
+
+
 def test_a_missing_surface_warns_and_leaves_the_room_open():
     with pytest.warns(UserWarning, match="do not close a volume"):
         g = RoomGeometry.from_scene(scene_of(*shoebox_leaves()[:-1]))

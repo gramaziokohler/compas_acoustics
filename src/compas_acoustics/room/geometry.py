@@ -447,9 +447,9 @@ def _orient_outward(vertices: np.ndarray, faces):
     return oriented, []
 
 
-def _oriented_boundary(vertices: np.ndarray, faces, groups):
+def _oriented_boundary(vertices: np.ndarray, faces, groups, warn_open: bool = True):
     """``(faces, groups, is_closed, open_edges)`` of the boundary: wound outward where they close a volume (else as
-    drawn, with a warning), and the end points of every edge that prevents it."""
+    drawn, with a warning unless not ``warn_open``), and the end points of every edge that prevents it."""
     boundary = [i for i, group in enumerate(groups) if group[0] == "boundary"]
     defects: List[Tuple[int, int]] = []
     oriented = [faces[i] for i in boundary]
@@ -457,10 +457,8 @@ def _oriented_boundary(vertices: np.ndarray, faces, groups):
         oriented, defects = _orient_outward(vertices, oriented)
     is_closed = bool(boundary) and not defects
     open_edges = tuple((tuple(vertices[a].tolist()), tuple(vertices[b].tolist())) for a, b in defects)
-    if not is_closed:
-        where = (
-            f" (first open or non-manifold edge from {open_edges[0][0]} to {open_edges[0][1]})" if open_edges else ""
-        )
+    if not is_closed and warn_open:
+        where = f" (first open or non-manifold edge from {open_edges[0][0]} to {open_edges[0][1]})" if open_edges else ""
         if boundary:
             message = (
                 f"The boundary surfaces do not close a volume{where}. They are kept as drawn, so "
@@ -470,7 +468,7 @@ def _oriented_boundary(vertices: np.ndarray, faces, groups):
         else:
             message = "The scene has no boundary surfaces (role='boundary'). "
         warnings.warn(
-            message + "Simulations need a closed room; scene.check() lists the open edges.",
+            message + "Simulations need a closed room; the Scene component and scene.check() show the open edges.",
             UserWarning,
             stacklevel=4,
         )
@@ -579,14 +577,15 @@ class RoomGeometry:
         return sum(1 for role in self.face_roles if role == "boundary") + len(self.obstacle_faces)
 
     @classmethod
-    def from_scene(cls, scene, merge_coplanar: bool = True) -> RoomGeometry:
+    def from_scene(cls, scene, merge_coplanar: bool = True, _warn_open: bool = True) -> RoomGeometry:
         """Collect, weld, orient and validate every surface of ``scene``.
 
         Boundary faces that close a volume are wound outward; otherwise they are kept as drawn, with a
         ``UserWarning``. Obstacle faces are stored twice, ``OBSTACLE_OFFSET`` either side and wound opposite,
         since a wall reflects off one side only. ``merge_coplanar`` joins coplanar faces of one object and
         material into larger walls (a triangulated CAD mesh); ``False`` keeps them and warns where it could.
-        Vertices within 1 mm, a CAD model's usual absolute tolerance, are welded.
+        Vertices within 1 mm, a CAD model's usual absolute tolerance, are welded. ``_warn_open=False`` (for
+        :class:`~compas_acoustics.room.check.ModelCheck`, which reports it) leaves out the open-room warning only.
         """
         polygons: List[np.ndarray] = []
         groups: List[Tuple[str, str, str]] = []  # (role, object name, material name)
@@ -601,7 +600,7 @@ class RoomGeometry:
             for polygon in _object_polygons(acoustic_object):
                 polygons.append(polygon)
                 groups.append((acoustic_object.role, str(acoustic_object.name), material.name))
-        return cls._from_polygons(polygons, groups, materials, merge_coplanar)
+        return cls._from_polygons(polygons, groups, materials, merge_coplanar, _warn_open)
 
     @classmethod
     def from_mesh(cls, vertices, faces, face_materials, materials, obstacles=(), merge_coplanar: bool = False) -> RoomGeometry:
@@ -619,7 +618,7 @@ class RoomGeometry:
         return cls._from_polygons(polygons, groups, dict(materials), merge_coplanar)
 
     @classmethod
-    def _from_polygons(cls, polygons, groups, materials, merge_coplanar) -> RoomGeometry:
+    def _from_polygons(cls, polygons, groups, materials, merge_coplanar, _warn_open: bool = True) -> RoomGeometry:
         if not polygons:
             raise ValueError("The scene has no acoustic surfaces.")
         weld_tolerance = 1e-3
@@ -628,7 +627,7 @@ class RoomGeometry:
         faces, groups = _without_collapsed(faces, groups, weld_tolerance)
         faces, groups = _triangulated_where_warped(vertices, faces, groups)
         faces, groups = _merged(vertices, faces, groups, merge_coplanar)
-        boundary_faces, boundary_groups, is_closed, open_edges = _oriented_boundary(vertices, faces, groups)
+        boundary_faces, boundary_groups, is_closed, open_edges = _oriented_boundary(vertices, faces, groups, _warn_open)
         all_vertices, copy_faces, copy_groups = _obstacle_copies(vertices, faces, groups)
         out_groups = boundary_groups + copy_groups
         return cls(

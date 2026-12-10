@@ -1,8 +1,8 @@
-"""What a scene's geometry looks like before a simulation: whether the room closes, where not, and how many faces it has."""
+"""What a scene's geometry looks like before a simulation: whether the room closes, where not, and how many faces
+it has."""
 
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass
 from typing import Optional
 from typing import Tuple
@@ -37,7 +37,7 @@ class ModelCheck:
     volume : float, optional
         The air volume in m3; ``None`` unless the room is closed.
     area : float, optional
-        The surface area exposed to the air in m2; ``None`` unless the room is closed.
+        The surface area exposed to the air in m2, open room or not; ``None`` for a scene without surfaces.
     """
 
     is_closed: bool
@@ -74,10 +74,10 @@ class ModelCheck:
         """
         if not scene.acoustic_objects:
             return cls(is_closed=False, open_edges=(), face_count=0, drawn_face_count=0, has_boundary=False)
-        with warnings.catch_warnings():
-            # the check reports an open room; other warnings (units, collapsed faces) still reach the user
-            warnings.filterwarnings("ignore", message="The boundary surfaces do not close|The scene has no boundary surfaces")
-            geometry = RoomGeometry.from_scene(scene)
+        # the check reports an open room itself; other warnings (units, collapsed faces) still reach the user.
+        # No warnings.catch_warnings here: it swaps process-wide state, and the worker checks scenes on one thread
+        # while a simulation records its warnings on another
+        geometry = RoomGeometry.from_scene(scene, _warn_open=False)
         return cls(
             is_closed=geometry.is_closed,
             open_edges=tuple(Line(list(a), list(b)) for a, b in geometry.open_edges),
@@ -85,7 +85,7 @@ class ModelCheck:
             drawn_face_count=geometry.drawn_face_count,
             has_boundary="boundary" in geometry.face_roles,
             volume=geometry.volume if geometry.is_closed else None,
-            area=geometry.surface_area if geometry.is_closed else None,
+            area=geometry.surface_area,
         )
 
     def __str__(self) -> str:

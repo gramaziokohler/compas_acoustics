@@ -4,7 +4,9 @@ import pytest
 
 from compas.geometry import Line
 
+from compas_acoustics import AcousticObjectsLibrary
 from compas_acoustics import Scene
+from model_check_scenes import WALL
 from model_check_scenes import closed_scene
 from model_check_scenes import obstacles_only_scene
 from model_check_scenes import scene_missing_one_wall
@@ -75,3 +77,36 @@ def test_two_different_materials_with_one_name_raise_their_own_error():
     scene.acoustic_objects[0].material = AcousticMaterial("wall", 0.5, 0.1)
     with pytest.raises(ValueError, match="material names must be unique"):
         scene.check()
+
+
+def test_the_check_leaves_the_process_warning_filters_alone(monkeypatch):
+    # the worker checks scenes on one thread while a simulation records its warnings on another
+    import types
+
+    def swapped(*args, **kwargs):
+        raise AssertionError("the check swapped the process-wide warning filters")
+
+    patched = types.SimpleNamespace(**{name: getattr(warnings, name) for name in dir(warnings) if not name.startswith("__")})
+    patched.catch_warnings = swapped
+    monkeypatch.setattr("compas_acoustics.room.check.warnings", patched, raising=False)
+    check = scene_missing_one_wall().check()
+    assert not check.is_closed and len(check.open_edges) == 4
+
+
+def test_the_check_keeps_the_other_warnings():
+    scene = Scene("millimetres")
+    scene.add_acoustic_objects(AcousticObjectsLibrary.shoebox_room(7000, 5000, 3000, materials=WALL)[:-1])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        check = scene.check()
+    messages = [str(w.message) for w in caught]
+    assert not check.is_closed
+    assert any("units across" in m for m in messages)
+    assert not any("do not close a volume" in m for m in messages)
+
+
+def test_an_open_room_reports_the_area_of_its_surfaces():
+    check = scene_missing_one_wall().check()
+    assert check.volume is None and check.area == pytest.approx(142.0 - 35.0)  # the shoebox less its ceiling
+    assert obstacles_only_scene().check().area == pytest.approx(48.0)  # two 12 m2 panels, both sides exposed
+    assert Scene("empty").check().area is None

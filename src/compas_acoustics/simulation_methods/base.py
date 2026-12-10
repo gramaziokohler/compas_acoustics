@@ -29,6 +29,9 @@ from compas_acoustics.room.geometry import RoomGeometry
 
 __all__ = ["SimulationContext", "SimulationMethod", "image_source_search_seconds"]
 
+#: The warning of a room with many faces; the worker drops it from a run's warnings, as the Scene component shows it.
+SLOW_FACE_COUNT = "The room has {} faces (from {} drawn): simulations will be slow. Simplify the model."
+
 
 def _seed(seed):
     """A method's ``seed`` as the int to seed with: True is 42, False or None no seed."""
@@ -88,7 +91,7 @@ class SimulationContext:
 
         if geometry.face_count > check.FACE_COUNT_LIMIT:
             warnings.warn(
-                f"The room has {geometry.face_count} faces (from {geometry.drawn_face_count} drawn): simulations will be slow. Simplify the model.",
+                SLOW_FACE_COUNT.format(geometry.face_count, geometry.drawn_face_count),
                 UserWarning,
                 stacklevel=3,
             )

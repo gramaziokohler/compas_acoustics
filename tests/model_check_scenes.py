@@ -68,7 +68,8 @@ def _grid_wall(origin, u, v, grid, rng, name):
 
 
 def triangulated_scene_missing_one_wall(grid, size=(10.0, 8.0, 4.0), seed=0, closed=False):
-    """A box of jittered triangulated walls (``2 * grid ** 2`` faces each, the coplanar join cannot merge them), one wall left out unless ``closed``."""
+    """A box of jittered triangulated walls (``2 * grid ** 2`` faces each, the coplanar join cannot merge them), one
+    wall left out unless ``closed``."""
     rng = np.random.default_rng(seed)
     x, y, z = size
     walls = [

@@ -3,8 +3,8 @@ from compas.colors import Color
 
 pytest.importorskip("compas_viewer")
 
-from tests.model_check_scenes import closed_scene_with_pair  # noqa: E402
-from tests.model_check_scenes import scene_missing_one_wall_with_pair  # noqa: E402
+from model_check_scenes import closed_scene_with_pair  # noqa: E402
+from model_check_scenes import scene_missing_one_wall_with_pair  # noqa: E402
 
 
 def test_a_closed_scene_shows_its_objects_sources_and_receivers_only():

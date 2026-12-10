@@ -26,8 +26,9 @@ from compas_acoustics.auraliser import Auraliser
 from compas_acoustics.pb import plain
 from compas_acoustics.worker import api
 
-from .model_check_scenes import closed_scene
-from .model_check_scenes import scene_missing_one_wall
+from model_check_scenes import closed_scene
+from model_check_scenes import closed_scene_with_pair
+from model_check_scenes import scene_missing_one_wall
 
 #: The geometric method casts its rays with trimesh and embreex, the lab extra (Python >= 3.11)
 needs_raycaster = pytest.mark.skipif(
@@ -168,9 +169,20 @@ def test_check_scene_reports_closedness_edges_and_faces():
     assert closed["volume"] == pytest.approx(105.0) and closed["too_many_faces"] is False
     open_ = call("check_scene", scene_missing_one_wall())
     assert not open_["is_closed"] and len(open_["open_edges"]) == 4 and all(len(e) == 6 for e in open_["open_edges"])
+    # an open room keeps the area of its surfaces, so the Scene strip's area does not jump when it closes
+    assert open_["volume"] is None and open_["area"] == pytest.approx(142.0 - 35.0)
     empty = call("check_scene", Scene("empty"))
-    assert empty == {"volume": None, "area": None, "is_closed": False, "has_boundary": False, "open_edges": [],
-                     "face_count": 0, "drawn_face_count": 0, "too_many_faces": False}
+    assert empty == {"volume": None, "area": None, "is_closed": False, "has_boundary": False, "open_edges": [], "face_count": 0, "drawn_face_count": 0, "too_many_faces": False}
+
+
+def test_simulate_leaves_the_face_count_warning_to_the_scene_component(monkeypatch):
+    # the Simulate components show the run's warnings; the Scene component already warns about the face count
+    monkeypatch.setattr("compas_acoustics.room.check.FACE_COUNT_LIMIT", 5)
+    scene = closed_scene_with_pair()
+    scene.add_receiver(Receiver("far", 20.0, 20.0, 1.5))
+    result = api.simulate(scene, "mono", {"image_source_order": 1, "ray_tracing": False})
+    assert "Receiver 'far' is outside the room and will not be simulated." in result["warnings"]
+    assert not any("simulations will be slow" in message for message in result["warnings"])
 
 
 # ---------------------------------------------------------------------------

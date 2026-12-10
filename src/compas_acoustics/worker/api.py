@@ -44,6 +44,7 @@ from compas_acoustics.auraliser import Auraliser
 from compas_acoustics.pb import SCHEMA
 from compas_acoustics.pb.types import Audio
 from compas_acoustics.room.pra import CARDIOID_P
+from compas_acoustics.simulation_methods.base import SLOW_FACE_COUNT
 from compas_acoustics.worker import fingerprint
 from compas_acoustics.worker import jobs
 
@@ -134,6 +135,8 @@ def simulate(scene, method, settings, references=None):
     with _user_warnings() as messages:
         method = method_class(**settings)
         rirs = scene.simulate(method)
+    # the Scene component already warns about the face count; the Simulate components don't repeat it
+    messages, _ = _split_notes(messages, (), dropped=(SLOW_FACE_COUNT,))
     return {"responses": {method.name: dict(rirs)}, "warnings": messages}
 
 
@@ -244,9 +247,9 @@ def check_scene(scene):
     Returns
     -------
     dict
-        ``volume`` and ``area`` (m3, m2; None unless the room closes), ``is_closed``, ``has_boundary``, ``open_edges``
-        (one ``[x0, y0, z0, x1, y1, z1]`` per edge that stops the room closing), ``face_count``,
-        ``drawn_face_count`` and ``too_many_faces``.
+        ``volume`` (m3; None unless the room closes), ``area`` (m2; None without surfaces), ``is_closed``,
+        ``has_boundary``, ``open_edges`` (one ``[x0, y0, z0, x1, y1, z1]`` per edge that stops the room closing),
+        ``face_count``, ``drawn_face_count`` and ``too_many_faces``.
     """
     check = scene.check()
     return {
