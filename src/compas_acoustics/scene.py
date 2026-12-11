@@ -201,6 +201,74 @@ class Scene(_PackageDtype, Data):
                 out[f"{ir.receiver.guid}_{ir.source.guid}"] = ir
         return out
 
+    def check(self):
+        """Check the room geometry before a simulation: whether it closes, which edges stop it, and the face count.
+
+        Returns
+        -------
+        :class:`~compas_acoustics.room.check.ModelCheck`
+            Print it for a report. A room that does not close is reported, not warned about.
+
+        Examples
+        --------
+        >>> check = scene.check()  # doctest: +SKIP
+        >>> check.is_closed, check.face_count  # doctest: +SKIP
+        (True, 6)
+        """
+        from compas_acoustics.room.check import ModelCheck
+
+        return ModelCheck.of(self)
+
+    def display_in_viewer(self, show: bool = True, edge_color=None, edge_width: float = 5.0):
+        """Display the scene in the COMPAS viewer, with the edges that stop the room from closing marked.
+
+        The viewer shows the acoustic objects as half-transparent meshes, the sources in green and the receivers in
+        red. Each open edge found by :meth:`check` is drawn as a line.
+
+        Parameters
+        ----------
+        show : bool, optional
+            Open the viewer. With ``False`` the viewer is returned without being opened.
+        edge_color : :class:`compas.colors.Color`, optional
+            Colour of the open edges. Defaults to red.
+        edge_width : float, optional
+            Line width of the open edges.
+
+        Returns
+        -------
+        :class:`compas_viewer.Viewer`
+
+        Raises
+        ------
+        RuntimeError
+            In Rhino, where the COMPAS viewer is not available.
+        """
+        import compas
+
+        if compas.is_rhino():
+            raise RuntimeError("Displaying the scene in the viewer is not supported in Rhino.")
+
+        from compas.colors import Color
+        from compas_viewer import Viewer
+
+        if edge_color is None:
+            edge_color = Color.red()
+
+        # compas_viewer's Viewer is a singleton: a second display gets the first one's viewer, with its objects, back.
+        viewer = Viewer()
+        for sceneobject in list(viewer.scene.root.children):
+            viewer.scene.remove(sceneobject, rebuild_buffers=False)
+
+        _add_scene_to_viewer(viewer, self)
+
+        for i, line in enumerate(self.check().open_edges):
+            viewer.scene.add(line, name=f"open_edge_{i}", linecolor=edge_color, linewidth=edge_width)
+
+        if show:
+            viewer.show()
+
+        return viewer
+
     def simulate(self, method) -> dict:
         """Run a simulation method at :attr:`sampling_rate` and store its responses on the IR graph under its name.
 
@@ -225,3 +293,18 @@ class Scene(_PackageDtype, Data):
         if method.output == "mono":
             self.populate_ir_graph(rirs, attribute="data")
         return rirs
+
+
+def _add_scene_to_viewer(viewer, scene) -> None:
+    """Add the scene's acoustic objects, sources and receivers to the viewer."""
+    from compas.colors import Color
+    from compas.geometry import Point
+
+    for acoustic_object in scene.acoustic_objects:
+        viewer.scene.add(acoustic_object.acoustic_geometry, name=acoustic_object.name, opacity=0.5)
+
+    for source in scene.sources:
+        viewer.scene.add(Point(*source.position), name=source.name, pointcolor=Color.green(), pointsize=40)
+
+    for receiver in scene.receivers:
+        viewer.scene.add(Point(*receiver.position), name=receiver.name, pointcolor=Color.red(), pointsize=40)

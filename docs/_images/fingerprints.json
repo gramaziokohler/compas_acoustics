@@ -79,7 +79,7 @@
       ]
     },
     "CA_Model": {
-      "hash": "fdcd23e59ce3",
+      "hash": "ad1d6fd906e3",
       "inputs": [
         "objects",
         "sources",
@@ -87,7 +87,8 @@
         "name"
       ],
       "outputs": [
-        "scene"
+        "scene",
+        "open_edges"
       ]
     },
     "CA_Plot_2D": {

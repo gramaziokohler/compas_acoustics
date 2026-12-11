@@ -115,6 +115,9 @@ namespace CompasAcoustics.Grasshopper
             var reference = references.Count == 0 ? null : references;
             var tail = HybridRun.Tail(Text(access, "tail"), reference != null);
             _tail = tail;
+            // an open room wins over every configuration problem below: its error shows and a running job stops
+            if (Refuses(access, scene))
+                return;
             // checked before 'run' so that it shows as soon as the tail is chosen, not only after pressing Run
             if (HybridRun.TailProblem(tail, reference != null) is { } problem)
             {

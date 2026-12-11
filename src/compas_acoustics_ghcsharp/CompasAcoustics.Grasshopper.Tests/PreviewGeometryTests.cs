@@ -211,7 +211,8 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.True(new RoomSceneComponent().IsPreviewCapable);
             // the surfaces are in Rhino already: their shaded preview is there to turn on, off on a new component
             Assert.True(new AcousticObjectComponent().PreviewOffByDefault);
-            Assert.True(new RoomSceneComponent().PreviewOffByDefault);
+            // the Scene draws only the edges where the room is open: on from the start
+            Assert.False(new RoomSceneComponent().PreviewOffByDefault);
             Assert.False(new SourceComponent().PreviewOffByDefault);
             // the Visualise components draw their rays themselves
             Assert.True(new VisualiseReflectionsComponent().IsPreviewCapable);

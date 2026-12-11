@@ -11,7 +11,7 @@
         ],
         "category": "Floor Coverings",
         "data_origin": "pyroomacoustics",
-        "description": "Loop pile tufted carpet, 1.4 kg/m2, 9.5 mm pile height: On hair pad, 3.0 kg/m2. Imported from pyroomacoustics (Floor coverings) at ff7d61f. Not given above 4000 Hz upstream, the last value is repeated.",
+        "description": "Loop pile tufted carpet, 1.4 kg/m\u00b2, 9.5 mm pile height: On hair pad, 3.0 kg/m\u00b2. Imported from pyroomacoustics (Floor coverings) at ff7d61f. Not given above 4000 Hz upstream, the last value is repeated.",
         "name": "carpet_tufted_9.5mm",
         "scattering_coefficients": [],
         "transmission_coefficients": []

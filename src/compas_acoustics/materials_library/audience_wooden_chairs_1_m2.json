@@ -11,7 +11,7 @@
         ],
         "category": "Audience",
         "data_origin": "pyroomacoustics",
-        "description": "Audience on wooden chairs, 1 per m2. Imported from pyroomacoustics (Audience (unless not specified explicitly, 2 persons per m2)) at ff7d61f.",
+        "description": "Audience on wooden chairs, 1 per m\u00b2. Imported from pyroomacoustics (Audience (unless not specified explicitly, 2 persons per m\u00b2)) at ff7d61f.",
         "name": "audience_wooden_chairs_1_m2",
         "scattering_coefficients": [],
         "transmission_coefficients": []

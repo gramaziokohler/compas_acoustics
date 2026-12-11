@@ -1,8 +1,17 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
 namespace CompasAcoustics.Grasshopper
 {
+    /// <summary>How a line of a strip is drawn: black, or in Grasshopper's warning or error colour.</summary>
+    public enum StripTone
+    {
+        Normal,
+        Warning,
+        Error,
+    }
+
     /// <summary>The texts of the message strips under the components.</summary>
     public static class MessageText
     {
@@ -26,17 +35,30 @@ namespace CompasAcoustics.Grasshopper
         public static string Rate(int samplingRate) => string.Format(CultureInfo.InvariantCulture, "{0:0.#} kHz", samplingRate / 1000.0);
 
         /// <summary>The Acoustic Object's strip: its surface.</summary>
-        public static string Object(double area) => string.Format(CultureInfo.InvariantCulture, "Total area: {0:0.#} m2", area);
+        public static string Object(double area) => string.Format(CultureInfo.InvariantCulture, "Total area: {0:0.#} m²", area);
 
-        /// <summary>The Scene's strip: the room's volume (none when it is not known) and total surface; the tooltip adds what it holds.</summary>
-        public static (string shown, string full) Scene(double? volume, double area, int objects, int sources, int receivers, int rate)
+        /// <summary>
+        /// The Scene's strip, a line each: the room's volume, or where it is open (red) when the check says it does not close;
+        /// its surface (<paramref name="fallbackArea"/> when the check gives none); its faces, orange when they are too many.
+        /// Without a check that says whether the room closes: its volume when known and its surface, as before the check.
+        /// </summary>
+        public static (string text, StripTone tone)[] SceneLines(SceneCheck? check, double fallbackArea)
         {
-            // a line each: Grasshopper's strip draws a line break
-            var surface = string.Format(CultureInfo.InvariantCulture, "Total area: {0:0} m2", area);
-            var shown = volume is double v ? string.Format(CultureInfo.InvariantCulture, "Volume: {0:0} m3\n", v) + surface : surface;
-            var full = $"{shown}\n{Count(objects, "object")}, {Count(sources, "source")}, {Count(receivers, "receiver")}, {Rate(rate)}";
-            return (shown, full);
+            var c = CultureInfo.InvariantCulture;
+            var lines = new List<(string, StripTone)>();
+            if (check is { IsClosed: false })
+                lines.Add((check.HasBoundary ? $"Open: {check.OpenEdges.Count} edges" : "Open: no boundary", StripTone.Error));
+            else if (check?.Volume is double v)
+                lines.Add((string.Format(c, "Volume: {0:0} m³", v), StripTone.Normal));
+            lines.Add((string.Format(c, "Area: {0:0} m²", check?.Area ?? fallbackArea), StripTone.Normal));
+            if (check is { IsClosed: not null, FaceCount: int faces })
+                lines.Add((string.Format(c, "Faces: {0}", faces), check.TooManyFaces ? StripTone.Warning : StripTone.Normal));
+            return lines.ToArray();
         }
+
+        /// <summary>The Scene's tooltip: its strip, then what it holds.</summary>
+        public static string SceneTooltip((string text, StripTone tone)[] lines, int objects, int sources, int receivers, int rate) =>
+            string.Join("\n", lines.Select(l => l.text)) + $"\n{Count(objects, "object")}, {Count(sources, "source")}, {Count(receivers, "receiver")}, {Rate(rate)}";
 
         public static string WorkerLine(WorkerState state, double? runningSeconds) => state switch
         {

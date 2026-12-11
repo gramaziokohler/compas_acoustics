@@ -42,6 +42,10 @@
             {
                 "name": "scene",
                 "description": "The acoustic scene."
+            },
+            {
+                "name": "open_edges",
+                "description": "The edges where the room is open, as lines. The Scene preview draws them in red."
             }
         ]
     }

@@ -176,21 +176,17 @@ namespace CompasAcoustics.Grasshopper
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(scene.ToByteArray()));
             if (_measured is { } known && known.hash == hash)
                 return known.measures;
-            IDictionary<string, object?>? answer;
-            try
-            {
-                answer = worker.Call("room_measures", scene) as IDictionary<string, object?>;
-            }
-            catch (Exception e) when (e is WorkerException || WorkerClient.IsGone(e))
-            {
+            if (SceneChecks.RoomMeasures(worker, scene) is not { } measures)
                 return null;
-            }
-            double? Number(string key) => answer != null && answer.TryGetValue(key, out var v) && v != null
-                ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
-            var measures = (Number("volume"), Number("area"));
             _measured = (hash, measures);
             return measures;
         }
+
+        /// <summary>The check of the last scene; null before one, or when the worker could not be asked.</summary>
+        internal SceneCheck? Check { get; private set; }
+
+        /// <summary>The strip under the body, a line each, drawn by <see cref="SceneUi"/>.</summary>
+        internal (string text, StripTone tone)[] StripLines { get; private set; } = Array.Empty<(string, StripTone)>();
 
         public RoomSceneComponent() : base("CA_Model") { }
         protected override string SpecKey => "CA_Model";
@@ -198,7 +194,28 @@ namespace CompasAcoustics.Grasshopper
 
         public override float MinBodyWidth => SharedBodyWidth;
 
-        public override bool PreviewOffByDefault => true;
+        // the scene's surfaces are in Rhino already: the preview draws only where the room is open
+        public override bool PreviewsOutput(IGH_Param output) => false;
+
+        public override void CreateAttributes() => m_attributes = new SceneUi(this);
+
+        /// <summary>
+        /// A definition saved before the open_edges output: the outputs it did not save are set aside while Grasshopper reads
+        /// the saved ones by position, so that none is reported missing, and come back after it (as on the Worker).
+        /// </summary>
+        public override bool Read(GH_IReader reader)
+        {
+            var saved = 0;
+            while (reader.ChunkExists("param_output", saved))
+                saved++;
+            var absent = Params.Output.Skip(saved).ToList();
+            foreach (var port in absent)
+                Params.UnregisterOutputParameter(port, false);
+            var read = base.Read(reader);
+            foreach (var port in absent)
+                Params.RegisterOutputParam(port);
+            return read;
+        }
 
         // the scene's own choice, not an input: every simulation of the scene runs at it
         public override IReadOnlyList<Control> Controls { get; } = new Control[]
@@ -211,9 +228,51 @@ namespace CompasAcoustics.Grasshopper
             (true, "objects") => new Param_AcousticObject(),
             (true, "sources") => new Param_Source(),
             (true, "receivers") => new Param_Receiver(),
+            (false, "open_edges") => new Param_Line(),
             (false, _) => new Param_Scene(),
             _ => null,
         };
+
+        protected override void BeforeSolveInstance()
+        {
+            Check = null;
+            StripLines = Array.Empty<(string, StripTone)>();
+            base.BeforeSolveInstance();
+        }
+
+        protected override void AfterSolveInstance()
+        {
+            base.AfterSolveInstance();
+            // the strip's height follows its lines
+            m_attributes?.ExpireLayout();
+        }
+
+        public override BoundingBox ClippingBox
+        {
+            get
+            {
+                var box = BoundingBox.Empty;
+                foreach (var edge in Check?.OpenEdges ?? Array.Empty<Line>())
+                    box.Union(edge.BoundingBox);
+                return box;
+            }
+        }
+
+        /// <summary>The edges where the room is open: thick red lines on top of everything, a dot at each midpoint.</summary>
+        public override void DrawViewportWires(IGH_PreviewArgs args)
+        {
+            if (Check is not { OpenEdges.Count: > 0 } check)
+                return;
+            args.Display.PushDepthTesting(false);
+            foreach (var edge in check.OpenEdges)
+            {
+                args.Display.DrawLine(edge, System.Drawing.Color.Red, 4);
+                args.Display.DrawPoint(edge.PointAt(0.5), Rhino.Display.PointStyle.RoundSimple, 6, System.Drawing.Color.Red);
+            }
+            args.Display.PopDepthTesting();
+        }
+
+        public override void DrawViewportMeshes(IGH_PreviewArgs args) { }
 
         protected override void Solve(IGH_DataAccess access)
         {
@@ -247,11 +306,20 @@ namespace CompasAcoustics.Grasshopper
             var rate = long.Parse(Choice("sampling_rate"), System.Globalization.CultureInfo.InvariantCulture);
             var scene = (SceneData)Worker.Call("make_scene", objects, sources, receivers, Text(access, "name"), rate)!;
             var goo = new SceneGoo(scene);
-            var measures = Measures(Worker, scene);
-            var (shown, full) = MessageText.Scene(measures?.volume, measures?.area ?? goo.Preview?.Area ?? 0,
-                scene.AcousticObjects.Count, scene.Sources.Count, scene.Receivers.Count, scene.SamplingRate);
-            Status(shown, full);
+            var check = SceneChecks.Of(Worker, scene);
+            if (check is { IsClosed: false })
+                Warn(check.HasBoundary
+                    ? $"The room is open at {check.OpenEdges.Count} edges (red in the viewport). Simulations won't run until it closes."
+                    : "The room has no boundary surfaces (role='boundary'). Simulations won't run until it closes.");
+            if (check is { TooManyFaces: true })
+                Warn($"{check.FaceCount} faces (from {check.DrawnFaceCount} drawn): simulations will be slow. Simplify the model.");
+            Check = check;
+            StripLines = MessageText.SceneLines(check, goo.Preview?.Area ?? 0);
+            // the strip is drawn by SceneUi, coloured line by line; Grasshopper's own would draw it again in black
+            Status("", MessageText.SceneTooltip(StripLines, scene.AcousticObjects.Count, scene.Sources.Count, scene.Receivers.Count, scene.SamplingRate));
+            Message = null;
             access.SetData(0, goo);
+            access.SetDataList("open_edges", check?.OpenEdges ?? Array.Empty<Line>());
         }
     }
 }

@@ -68,13 +68,12 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Empty(component.Params.Output.Where(p => p is global::Grasshopper.Kernel.Parameters.Param_GenericObject).Select(p => p.Name));
         }
 
-        /// <summary>The outputs each component draws in the viewport; every other component draws nothing (the Visualise ones draw themselves).</summary>
+        /// <summary>The outputs each component draws in the viewport; every other component draws nothing (the Visualise ones and the Scene's open edges are drawn by the component itself).</summary>
         private static readonly Dictionary<string, string[]> Previewed = new()
         {
             ["SourceComponent"] = new[] { "source" },
             ["ReceiverComponent"] = new[] { "receiver" },
             ["AcousticObjectComponent"] = new[] { "acoustic_object" },
-            ["RoomSceneComponent"] = new[] { "scene" },
             ["ScatteringSampleComponent"] = new[] { "sample" },
         };
 

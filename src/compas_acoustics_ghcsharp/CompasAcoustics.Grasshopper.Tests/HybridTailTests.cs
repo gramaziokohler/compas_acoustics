@@ -18,12 +18,14 @@ namespace CompasAcoustics.Grasshopper.Tests
         private const string Needs = "A reference is connected: set Tail to Reference, or disconnect it.";
 
         private readonly WorkerCalls _calls = new();
+        private Func<HttpResponseMessage>? _check;
         private readonly string _home = Directory.CreateTempSubdirectory("compas_acoustics_home_").FullName;
 
         public HybridTailTests()
         {
             var python = Path.Combine(_home, "python");
             File.WriteAllText(python, "");
+            SceneChecks.Clear();
             Worker.Override = new Worker(new FakeStarter(), (uri, token) => new WorkerClient(uri, token, new FakeHandler(Answer)),
                 name => name == Worker.PythonVariable ? python : null, _home, TimeSpan.Zero);
         }
@@ -31,6 +33,7 @@ namespace CompasAcoustics.Grasshopper.Tests
         public void Dispose()
         {
             Worker.Override = null;
+            SceneChecks.Clear();
             Directory.Delete(_home, true);
         }
 
@@ -41,7 +44,11 @@ namespace CompasAcoustics.Grasshopper.Tests
                 return FakeHandler.Pong();
             if (path == "/api/info")
                 return FakeHandler.Result(new Dictionary<string, object?> { ["compas_acoustics"] = Versions.Library, ["schema"] = Schema.Hash, ["hybrid"] = true });
-            _calls.Add(path, body);
+            // the scene check is not a call of the simulation; unless a test sets _check, it is an answer without is_closed (unknown)
+            if (path == "/api/check_scene" && _check != null)
+                return _check();
+            if (path != "/api/check_scene")
+                _calls.Add(path, body);
             var response = new ImpulseResponseData
             {
                 Source = new SourceData { Guid = "s0", Name = "s0" }, Receiver = new ReceiverData { Guid = "r0", Name = "r0" },
@@ -103,6 +110,42 @@ namespace CompasAcoustics.Grasshopper.Tests
             var back = (GH_Component)Activator.CreateInstance(component.GetType())!;
             Assert.True(back.Read(read));
             return back;
+        }
+
+        [Fact]
+        public void AnOpenScene_ShowsTheError_AndRefusesRun()
+        {
+            _check = () => FakeHandler.Result(new Dictionary<string, object?>
+            {
+                ["is_closed"] = false, ["has_boundary"] = true, ["volume"] = null, ["area"] = null,
+                ["open_edges"] = Enumerable.Range(0, 4).Select(i => (object?)new List<object?> { (double)i, 0.0, 0.0, i + 1.0, 0.0, 0.0 }).ToList(),
+            });
+            var component = new SimulateBinauralComponent();
+            Solve(component, Access(null, false, run: true));
+            Assert.Equal("scene is open at 4 edges: close it to run", Assert.Single(component.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
+            Assert.False(component.Runs.AnyRunning);
+            Assert.Empty(_calls);
+        }
+
+        [Theory]
+        [InlineData("sabine", true, false)]      // a reference with another tail: TailProblem
+        [InlineData("target", false, false)]     // tail 'target' without target_rt
+        [InlineData("eyring", false, true)]      // target_rt with another tail
+        public void AnOpenScene_WinsOverAConfigurationProblem(string tail, bool referenced, bool targetRt)
+        {
+            _check = () => FakeHandler.Result(new Dictionary<string, object?>
+            {
+                ["is_closed"] = false, ["has_boundary"] = true, ["volume"] = null, ["area"] = null,
+                ["open_edges"] = Enumerable.Range(0, 4).Select(i => (object?)new List<object?> { (double)i, 0.0, 0.0, i + 1.0, 0.0, 0.0 }).ToList(),
+            });
+            var component = new SimulateBinauralComponent();
+            var access = Access(tail, referenced, run: true);
+            if (targetRt)
+                access.Lists["target_rt"] = new[] { 1.2 };
+            Solve(component, access);
+            Assert.Equal("scene is open at 4 edges: close it to run", Assert.Single(component.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
+            Assert.False(component.Runs.AnyRunning);
+            Assert.Empty(_calls);
         }
 
         [Theory]

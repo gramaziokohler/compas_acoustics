@@ -72,6 +72,13 @@ def test_a_room_wound_inward_is_turned_outward():
     assert_outward(g)
 
 
+def test_the_open_room_warning_points_to_both_the_scene_component_and_scene_check():
+    # the worker relays it to Grasshopper, where scene.check() is out of reach
+    with pytest.warns(UserWarning, match=r"Simulations need a closed room; the Scene component and scene\.check\(\) show the open edges\.") as caught:
+        RoomGeometry.from_scene(scene_of(*shoebox_leaves()[:-1]))
+    assert "do not close a volume" in str(caught[0].message)
+
+
 def test_a_missing_surface_warns_and_leaves_the_room_open():
     with pytest.warns(UserWarning, match="do not close a volume"):
         g = RoomGeometry.from_scene(scene_of(*shoebox_leaves()[:-1]))
@@ -494,3 +501,43 @@ def test_a_cabinet_against_a_wall_is_hidden_whichever_way_the_scene_is_turned(an
     g = RoomGeometry.from_scene(scene_of(*objects))
     assert g.volume == pytest.approx(105.0 - 1.0)
     assert g.surface_area == pytest.approx(142.0 + 4.0)
+
+
+def test_every_open_edge_is_reported():
+    with pytest.warns(UserWarning, match="do not close a volume"):
+        g = RoomGeometry.from_scene(scene_of(*shoebox_leaves()[:-1]))
+    assert len(g.open_edges) == 4
+    assert g.open_edge == g.open_edges[0]
+
+
+def test_a_closed_room_has_no_open_edges():
+    g = RoomGeometry.from_scene(scene_of(*shoebox_leaves()))
+    assert g.open_edges == () and g.open_edge is None
+
+
+def test_a_non_manifold_edge_is_reported():
+    # a fin wall standing on the floor's edge line inside the room shares that edge with two faces
+    fin = quad("fin", [[0, 0, 0], [0, 5, 0], [-2, 5, 0], [-2, 0, 0]])
+    with pytest.warns(UserWarning, match="do not close a volume"):
+        g = RoomGeometry.from_scene(scene_of(*shoebox_leaves(), fin))
+    assert any({tuple(a), tuple(b)} == {(0.0, 0.0, 0.0), (0.0, 5.0, 0.0)} for a, b in g.open_edges)
+
+
+def test_face_count_counts_obstacles_once_and_drawn_counts_what_came_in():
+    panel = quad("panel", [[2, 1, 0.5], [2, 4, 0.5], [2, 4, 2.5], [2, 1, 2.5]], role="obstacle")
+    g = RoomGeometry.from_scene(scene_of(*shoebox_leaves(), panel))
+    assert g.face_count == 7 and g.drawn_face_count == 7
+
+
+def test_a_triangulated_wall_is_drawn_as_many_faces_and_counted_as_one():
+    xs, ys = [0.0, 3.5, 7.0], [0.0, 2.5, 5.0]
+    vertices = [[x, y, 0.0] for y in ys for x in xs]
+    triangles = []
+    for j in range(2):
+        for i in range(2):
+            a, b, c, d = j * 3 + i, j * 3 + i + 1, (j + 1) * 3 + i + 1, (j + 1) * 3 + i
+            triangles += [[a, b, c], [a, c, d]]
+    floor = AcousticObject(Mesh.from_vertices_and_faces(vertices, triangles), WALL, name="floor", role="boundary")
+    g = RoomGeometry.from_scene(scene_of(floor, *shoebox_leaves()[1:]))
+    assert g.drawn_face_count == 13
+    assert g.face_count < 13

@@ -11,7 +11,7 @@
         ],
         "category": "Absorbers",
         "data_origin": "pyroomacoustics",
-        "description": "50 mm mineral wool (40 kg/m3), glued to wall, untreated surface. Imported from pyroomacoustics (Wall absorbers) at ff7d61f.",
+        "description": "50 mm mineral wool (40 kg/m\u00b3), glued to wall, untreated surface. Imported from pyroomacoustics (Wall absorbers) at ff7d61f.",
         "name": "mineral_wool_50mm_40kgm3",
         "scattering_coefficients": [],
         "transmission_coefficients": []

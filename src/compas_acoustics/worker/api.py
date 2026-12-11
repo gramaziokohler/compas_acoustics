@@ -44,6 +44,7 @@ from compas_acoustics.auraliser import Auraliser
 from compas_acoustics.pb import SCHEMA
 from compas_acoustics.pb.types import Audio
 from compas_acoustics.room.pra import CARDIOID_P
+from compas_acoustics.simulation_methods.base import SLOW_FACE_COUNT
 from compas_acoustics.worker import fingerprint
 from compas_acoustics.worker import jobs
 
@@ -59,6 +60,7 @@ __all__ = [
     "make_acoustic_object",
     "make_scene",
     "room_measures",
+    "check_scene",
     "analysis",
     "auralise",
     "save_impulse_responses",
@@ -133,6 +135,8 @@ def simulate(scene, method, settings, references=None):
     with _user_warnings() as messages:
         method = method_class(**settings)
         rirs = scene.simulate(method)
+    # the Scene component already warns about the face count; the Simulate components don't repeat it
+    messages, _ = _split_notes(messages, (), dropped=(SLOW_FACE_COUNT,))
     return {"responses": {method.name: dict(rirs)}, "warnings": messages}
 
 
@@ -226,7 +230,7 @@ def make_scene(objects, sources, receivers, name=None, sampling_rate=None):
 
 
 def room_measures(scene):
-    """``{"volume", "area"}`` of ``scene`` as the simulation methods take them, in m3 and m2: the volume its surfaces
+    """``{"volume", "area"}`` of ``scene`` as the simulation methods take them, in m³ and m²: the volume its surfaces
     close (None if they close none) and the area exposed to the air, the ``S`` of Sabine and Eyring (None without
     surfaces)."""
     try:
@@ -235,6 +239,29 @@ def room_measures(scene):
         # a scene without surfaces
         return {"volume": None, "area": None}
     return {"volume": float(geometry.volume) if geometry.is_closed else None, "area": geometry.surface_area}
+
+
+def check_scene(scene):
+    """What ``scene``'s room looks like before a simulation, from :meth:`Scene.check <compas_acoustics.Scene.check>`.
+
+    Returns
+    -------
+    dict
+        ``volume`` (m3; None unless the room closes), ``area`` (m2; None without surfaces), ``is_closed``,
+        ``has_boundary``, ``open_edges`` (one ``[x0, y0, z0, x1, y1, z1]`` per edge that stops the room closing),
+        ``face_count``, ``drawn_face_count`` and ``too_many_faces``.
+    """
+    check = scene.check()
+    return {
+        "volume": None if check.volume is None else float(check.volume),
+        "area": None if check.area is None else float(check.area),
+        "is_closed": bool(check.is_closed),
+        "has_boundary": bool(check.has_boundary),
+        "open_edges": [[float(c) for c in (*line.start, *line.end)] for line in check.open_edges],
+        "face_count": int(check.face_count),
+        "drawn_face_count": int(check.drawn_face_count),
+        "too_many_faces": bool(check.too_many_faces),
+    }
 
 
 # =============================================================================

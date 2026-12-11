@@ -385,8 +385,9 @@ def _segments(vertices: np.ndarray, face) -> List[Tuple[int, int]]:
 
 
 def _orient(vertices: np.ndarray, faces):
-    """``(flips, component, defect)``: flip flags that make every shared segment run opposite ways, a label per
-    connected surface, and None, or a segment ``(a, b)`` not shared by exactly two faces that can be made to agree.
+    """``(flips, component, defects)``: flip flags that make every shared segment run opposite ways, a label per
+    connected surface, and the segments ``(a, b)`` not shared by exactly two faces, sorted, or, where none, the
+    one segment whose faces cannot be made to agree. ``defects`` is empty on success.
 
     Surfaces drawn as separate objects have no common winding.
     """
@@ -396,9 +397,9 @@ def _orient(vertices: np.ndarray, faces):
     for index, segs in enumerate(segments):
         for p, q in segs:
             users.setdefault(frozenset((p, q)), []).append(index)
-    for edge, owners in users.items():
-        if len(owners) != 2:
-            return None, None, tuple(sorted(edge))
+    defects = sorted(tuple(sorted(edge)) for edge, owners in users.items() if len(owners) != 2)
+    if defects:
+        return None, None, defects
 
     flips: List[Optional[bool]] = [None] * len(faces)
     component = [-1] * len(faces)
@@ -414,27 +415,27 @@ def _orient(vertices: np.ndarray, faces):
                 first, second = users[frozenset((p, q))]
                 j = second if first == i else first
                 if j == i:
-                    return None, None, (p, q)
+                    return None, None, [(p, q)]
                 required = flips[i] != ((p, q) in directed[j])
                 if flips[j] is None:
                     flips[j] = required
                     component[j] = start
                     queue.append(j)
                 elif flips[j] != required:
-                    return None, None, (p, q)
-    return flips, component, None
+                    return None, None, [(p, q)]
+    return flips, component, []
 
 
 def _orient_outward(vertices: np.ndarray, faces):
     """Boundary faces wound consistently, their largest volume facing out.
 
     pyroomacoustics drops image sources silently unless the normals point out of the air. Any further closed volume
-    (a pillar) bounds the air from outside, so it is wound into itself. Returns ``(faces, defect)``; on a defect the
+    (a pillar) bounds the air from outside, so it is wound into itself. Returns ``(faces, defects)``; on a defect the
     faces come back as drawn.
     """
-    flips, component, defect = _orient(vertices, faces)
-    if defect is not None:
-        return [list(f) for f in faces], defect
+    flips, component, defects = _orient(vertices, faces)
+    if defects:
+        return [list(f) for f in faces], defects
     oriented = [list(f)[::-1] if flip else list(f) for f, flip in zip(faces, flips)]
     volumes: Dict[int, float] = {}
     for face, label in zip(oriented, component):
@@ -443,23 +444,21 @@ def _orient_outward(vertices: np.ndarray, faces):
     for index, label in enumerate(component):
         if (volumes[label] > 0.0) != (label == outer):
             oriented[index] = oriented[index][::-1]
-    return oriented, None
+    return oriented, []
 
 
-def _oriented_boundary(vertices: np.ndarray, faces, groups):
-    """``(faces, groups, is_closed, open_edge)`` of the boundary: wound outward where they close a volume (else as
-    drawn, with a warning), and the end points of the first edge that prevents it."""
+def _oriented_boundary(vertices: np.ndarray, faces, groups, warn_open: bool = True):
+    """``(faces, groups, is_closed, open_edges)`` of the boundary: wound outward where they close a volume (else as
+    drawn, with a warning unless not ``warn_open``), and the end points of every edge that prevents it."""
     boundary = [i for i, group in enumerate(groups) if group[0] == "boundary"]
-    defect = None
+    defects: List[Tuple[int, int]] = []
     oriented = [faces[i] for i in boundary]
     if boundary:
-        oriented, defect = _orient_outward(vertices, oriented)
-    is_closed = bool(boundary) and defect is None
-    open_edge = None
-    if not is_closed:
-        if defect is not None:
-            open_edge = (tuple(vertices[defect[0]].tolist()), tuple(vertices[defect[1]].tolist()))
-        where = f" (first open or non-manifold edge from {open_edge[0]} to {open_edge[1]})" if open_edge else ""
+        oriented, defects = _orient_outward(vertices, oriented)
+    is_closed = bool(boundary) and not defects
+    open_edges = tuple((tuple(vertices[a].tolist()), tuple(vertices[b].tolist())) for a, b in defects)
+    if not is_closed and warn_open:
+        where = f" (first open or non-manifold edge from {open_edges[0][0]} to {open_edges[0][1]})" if open_edges else ""
         if boundary:
             message = (
                 f"The boundary surfaces do not close a volume{where}. They are kept as drawn, so "
@@ -469,11 +468,11 @@ def _oriented_boundary(vertices: np.ndarray, faces, groups):
         else:
             message = "The scene has no boundary surfaces (role='boundary'). "
         warnings.warn(
-            message + "Every point outside the obstacles is simulated (an open field); the hybrid method needs a closed room.",
+            message + "Simulations need a closed room; the Scene component and scene.check() show the open edges.",
             UserWarning,
             stacklevel=4,
         )
-    return [tuple(face) for face in oriented], [groups[i] for i in boundary], is_closed, open_edge
+    return [tuple(face) for face in oriented], [groups[i] for i in boundary], is_closed, open_edges
 
 
 def _obstacle_copies(vertices: np.ndarray, faces, groups):
@@ -552,8 +551,9 @@ class RoomGeometry:
     """Every surface of a scene as one room: welded, oriented, materials on ``SYNTHESIS_BANDS``.
 
     Faces are listed boundary first, then the front and then the back copy of every obstacle face.
-    ``is_closed`` says whether the boundary faces close a volume; ``open_edge`` holds the end points of the
-    first edge that prevents it.
+    ``is_closed`` says whether the boundary faces close a volume; ``open_edges`` holds the end points of every
+    edge that prevents it (``open_edge`` the first), ``drawn_face_count`` the polygons the scene supplied and
+    ``face_count`` the faces after welding and merging, each obstacle face once.
     """
 
     vertices: np.ndarray
@@ -564,20 +564,28 @@ class RoomGeometry:
     materials: Dict[str, SurfaceMaterial]
     is_closed: bool
     open_edge: Optional[Tuple[Tuple[float, ...], Tuple[float, ...]]] = None
+    open_edges: Tuple[Tuple[Tuple[float, ...], Tuple[float, ...]], ...] = ()
+    drawn_face_count: int = 0
     # The obstacle polygons as drawn, before the two offset copies: the edges that diffract are theirs
     # (compas_acoustics.hybrid.diffraction).
     obstacle_faces: Tuple[Tuple[int, ...], ...] = ()
     obstacle_face_materials: Tuple[str, ...] = ()
 
+    @property
+    def face_count(self) -> int:
+        """The faces of the room: boundary faces plus each obstacle face once."""
+        return sum(1 for role in self.face_roles if role == "boundary") + len(self.obstacle_faces)
+
     @classmethod
-    def from_scene(cls, scene, merge_coplanar: bool = True) -> RoomGeometry:
+    def from_scene(cls, scene, merge_coplanar: bool = True, _warn_open: bool = True) -> RoomGeometry:
         """Collect, weld, orient and validate every surface of ``scene``.
 
         Boundary faces that close a volume are wound outward; otherwise they are kept as drawn, with a
         ``UserWarning``. Obstacle faces are stored twice, ``OBSTACLE_OFFSET`` either side and wound opposite,
         since a wall reflects off one side only. ``merge_coplanar`` joins coplanar faces of one object and
         material into larger walls (a triangulated CAD mesh); ``False`` keeps them and warns where it could.
-        Vertices within 1 mm, a CAD model's usual absolute tolerance, are welded.
+        Vertices within 1 mm, a CAD model's usual absolute tolerance, are welded. ``_warn_open=False`` (for
+        :class:`~compas_acoustics.room.check.ModelCheck`, which reports it) leaves out the open-room warning only.
         """
         polygons: List[np.ndarray] = []
         groups: List[Tuple[str, str, str]] = []  # (role, object name, material name)
@@ -592,7 +600,7 @@ class RoomGeometry:
             for polygon in _object_polygons(acoustic_object):
                 polygons.append(polygon)
                 groups.append((acoustic_object.role, str(acoustic_object.name), material.name))
-        return cls._from_polygons(polygons, groups, materials, merge_coplanar)
+        return cls._from_polygons(polygons, groups, materials, merge_coplanar, _warn_open)
 
     @classmethod
     def from_mesh(cls, vertices, faces, face_materials, materials, obstacles=(), merge_coplanar: bool = False) -> RoomGeometry:
@@ -610,7 +618,7 @@ class RoomGeometry:
         return cls._from_polygons(polygons, groups, dict(materials), merge_coplanar)
 
     @classmethod
-    def _from_polygons(cls, polygons, groups, materials, merge_coplanar) -> RoomGeometry:
+    def _from_polygons(cls, polygons, groups, materials, merge_coplanar, _warn_open: bool = True) -> RoomGeometry:
         if not polygons:
             raise ValueError("The scene has no acoustic surfaces.")
         weld_tolerance = 1e-3
@@ -619,7 +627,7 @@ class RoomGeometry:
         faces, groups = _without_collapsed(faces, groups, weld_tolerance)
         faces, groups = _triangulated_where_warped(vertices, faces, groups)
         faces, groups = _merged(vertices, faces, groups, merge_coplanar)
-        boundary_faces, boundary_groups, is_closed, open_edge = _oriented_boundary(vertices, faces, groups)
+        boundary_faces, boundary_groups, is_closed, open_edges = _oriented_boundary(vertices, faces, groups, _warn_open)
         all_vertices, copy_faces, copy_groups = _obstacle_copies(vertices, faces, groups)
         out_groups = boundary_groups + copy_groups
         return cls(
@@ -630,7 +638,9 @@ class RoomGeometry:
             face_roles=tuple(g[0] for g in out_groups),
             materials={name: materials[name] for name in dict.fromkeys(g[2] for g in out_groups)},
             is_closed=is_closed,
-            open_edge=open_edge,
+            open_edge=open_edges[0] if open_edges else None,
+            open_edges=open_edges,
+            drawn_face_count=len(polygons),
             obstacle_faces=tuple(tuple(face) for face, group in zip(faces, groups) if group[0] == "obstacle"),
             obstacle_face_materials=tuple(group[2] for group in groups if group[0] == "obstacle"),
         )
@@ -730,7 +740,7 @@ class RoomGeometry:
         by_object: Dict[str, List[Tuple[int, ...]]] = {}
         for k, face in enumerate(self.obstacle_faces):
             by_object.setdefault(self.face_names[first + k], []).append(face)
-        return {name: faces for name, faces in by_object.items() if _orient(self._drawn_vertices, faces)[2] is None}
+        return {name: faces for name, faces in by_object.items() if not _orient(self._drawn_vertices, faces)[2]}
 
     @cached_property
     def _triangles(self) -> Dict[str, object]:

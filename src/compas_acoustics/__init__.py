@@ -10,6 +10,7 @@ from .receiver import Receiver
 from .acoustic_object import AcousticObject, AcousticObjectsLibrary
 from .ir import ImpulseResponse
 from .room import RoomGeometry
+from .room import ModelCheck
 from .rays import Ray, ScatteredRay, RayField
 from .rays import SpecularPath, SpecularReflections
 from .scene import Scene
@@ -54,6 +55,7 @@ __all__ = [
     "AudioPlayer",
     "ImpulseResponse",
     "RoomGeometry",
+    "ModelCheck",
     "ScatteringResult",
     "ScatteringSample",
 ]

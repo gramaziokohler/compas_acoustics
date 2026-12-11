@@ -306,6 +306,7 @@ namespace CompasAcoustics.Grasshopper.Tests
         public Dictionary<string, object> Items { get; } = new();
         public Dictionary<string, System.Collections.IEnumerable> Lists { get; } = new();
         public Dictionary<string, List<object?>> OutputLists { get; } = new();
+        public Dictionary<int, object> OutputItems { get; } = new();
 
         public bool GetDataTree<T>(string name, out GH_Structure<T> tree) where T : IGH_Goo
         {
@@ -343,7 +344,11 @@ namespace CompasAcoustics.Grasshopper.Tests
         public void IncrementIteration() { }
         public int ParameterTargetIndex(int paramIndex) => 0;
         public GH_Path ParameterTargetPath(int paramIndex) => new(0);
-        public bool SetData(int paramIndex, object data) => false;
+        public bool SetData(int paramIndex, object data)
+        {
+            OutputItems[paramIndex] = data;
+            return true;
+        }
         public bool SetData(int paramIndex, object data, int itemIndexOverride) => false;
         public bool SetData(string paramName, object data) => false;
         public bool SetDataList(int paramIndex, System.Collections.IEnumerable data) => false;

@@ -29,6 +29,9 @@ from compas_acoustics.room.geometry import RoomGeometry
 
 __all__ = ["SimulationContext", "SimulationMethod", "image_source_search_seconds"]
 
+#: The warning of a room with many faces; the worker drops it from a run's warnings, as the Scene component shows it.
+SLOW_FACE_COUNT = "The room has {} faces (from {} drawn): simulations will be slow. Simplify the model."
+
 
 def _seed(seed):
     """A method's ``seed`` as the int to seed with: True is 42, False or None no seed."""
@@ -79,6 +82,19 @@ class SimulationContext:
     def from_scene(cls, scene) -> "SimulationContext":
         """The scene's room at its sampling rate, and the sources and receivers inside it (the others warn)."""
         geometry = RoomGeometry.from_scene(scene)
+        if not geometry.is_closed:
+            if "boundary" not in geometry.face_roles:
+                raise ValueError("The scene has no boundary surfaces (role='boundary'): close the room to simulate.")
+            n = len(geometry.open_edges)
+            raise ValueError(f"The room is open at {n} edges: close it to simulate. scene.check() lists them.")
+        from compas_acoustics.room import check
+
+        if geometry.face_count > check.FACE_COUNT_LIMIT:
+            warnings.warn(
+                SLOW_FACE_COUNT.format(geometry.face_count, geometry.drawn_face_count),
+                UserWarning,
+                stacklevel=3,
+            )
         sources, receivers, outside = [], [], []
         for kind, items, inside in (("Source", scene.sources, sources), ("Receiver", scene.receivers, receivers)):
             for item in items:

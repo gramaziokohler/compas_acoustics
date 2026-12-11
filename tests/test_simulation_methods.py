@@ -202,3 +202,35 @@ def test_a_method_must_implement_compute():
 
     with pytest.raises(TypeError):
         Bare()
+
+
+@pytest.mark.parametrize("method", [Mono(ray_tracing=False, image_source_order=1), Mono(ray_tracing=True, n_rays=100)])
+def test_an_open_room_is_refused_before_any_work(method):
+    from model_check_scenes import scene_missing_one_wall_with_pair
+
+    with pytest.raises(ValueError, match=r"The room is open at 4 edges: close it to simulate\. scene\.check\(\) lists them\."):
+        scene_missing_one_wall_with_pair().simulate(method)
+
+
+def test_an_open_room_is_refused_by_a_hybrid_method():
+    pytest.importorskip("pyFDN")  # the hybrid methods need it, installed from Python 3.11
+    from compas_acoustics.simulation_methods import Binaural
+    from model_check_scenes import scene_missing_one_wall_with_pair
+
+    with pytest.raises(ValueError, match=r"The room is open at 4 edges: close it to simulate\."):
+        scene_missing_one_wall_with_pair().simulate(Binaural())
+
+
+def test_obstacles_only_is_refused():
+    from model_check_scenes import obstacles_only_scene_with_pair
+
+    with pytest.raises(ValueError, match=r"The scene has no boundary surfaces \(role='boundary'\): close the room to simulate\."):
+        obstacles_only_scene_with_pair().simulate(Mono(image_source_order=2, ray_tracing=False))
+
+
+def test_many_faces_warn(monkeypatch):
+    from model_check_scenes import closed_scene_with_pair
+
+    monkeypatch.setattr("compas_acoustics.room.check.FACE_COUNT_LIMIT", 5)
+    with pytest.warns(UserWarning, match=r"6 faces \(from 6 drawn\): simulations will be slow\. Simplify the model\."):
+        SimulationContext.from_scene(closed_scene_with_pair())

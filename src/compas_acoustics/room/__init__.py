@@ -3,6 +3,7 @@ prediction (:mod:`.diffuse`), the scene as pyroomacoustics objects (:mod:`.pra`)
 ray tracing and directional histogram runs (:mod:`.raytracing`)."""
 
 from .air import AirConditions
+from .check import ModelCheck
 from .geometry import RoomGeometry
 
-__all__ = ["AirConditions", "RoomGeometry"]
+__all__ = ["AirConditions", "ModelCheck", "RoomGeometry"]
