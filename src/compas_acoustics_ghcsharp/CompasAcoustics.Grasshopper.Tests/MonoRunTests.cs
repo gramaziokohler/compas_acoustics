@@ -127,6 +127,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             var mono = new SimulateMonoComponent();
             Solve(mono, Access());
             Assert.Equal("scene is open at 4 edges: close it to run", Assert.Single(mono.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
+            Assert.Equal("scene is open at 4 edges\nclose it to run", mono.Message);
             Solve(mono, Access(run: true));
             Assert.Equal("scene is open at 4 edges: close it to run", Assert.Single(mono.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
             Assert.False(mono.Runs.AnyRunning);
@@ -167,6 +168,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             var mono = new SimulateMonoComponent();
             Solve(mono, Access(run: true));
             Assert.Equal("scene has no boundary surfaces: close it to run", Assert.Single(mono.RuntimeMessages(GH_RuntimeMessageLevel.Error)));
+            Assert.Equal("scene has no boundary surfaces\nclose it to run", mono.Message);
             Assert.DoesNotContain("/api/simulate", _calls);
         }
 

@@ -117,21 +117,48 @@ namespace CompasAcoustics.Grasshopper.Tests
         }
 
         [Fact]
-        public void TheStripsTones_AreReadableOnTheWarningAndErrorBodies()
+        public void TheStripsTones_AreReadableOnTheStrip_AndApart()
         {
-            var black = System.Drawing.Color.Black.ToArgb();
-            // Rhino loads the skin at start; outside it the palettes are Grasshopper's defaults once loaded
-            if (global::Grasshopper.GUI.Canvas.GH_Skin.palette_warning_standard == null)
-                global::Grasshopper.GUI.Canvas.GH_Skin.LoadSkin();
-            var fills = new[] { global::Grasshopper.GUI.Canvas.GH_Skin.palette_warning_standard.Fill.ToArgb(), global::Grasshopper.GUI.Canvas.GH_Skin.palette_error_standard.Fill.ToArgb() };
-            Assert.Equal(black, SceneUi.ToneColor(StripTone.Normal).ToArgb());
-            foreach (var tone in new[] { StripTone.Warning, StripTone.Error })
-            {
-                var color = SceneUi.ToneColor(tone).ToArgb();
-                Assert.NotEqual(black, color);
-                Assert.DoesNotContain(color, fills);
-            }
+            foreach (var tone in new[] { StripTone.Normal, StripTone.Warning, StripTone.Error })
+                Assert.True(Contrast(SceneUi.ToneColor(tone), SceneUi.StripFill) >= 4.5, $"{tone} is too faint on the strip");
+            Assert.Equal(System.Drawing.Color.White.ToArgb(), SceneUi.ToneColor(StripTone.Normal).ToArgb());
             Assert.NotEqual(SceneUi.ToneColor(StripTone.Warning).ToArgb(), SceneUi.ToneColor(StripTone.Error).ToArgb());
+        }
+
+        [Fact]
+        public void TheStrip_HangsUnderTheBody_InsetAsGrasshoppers_ALineEach()
+        {
+            var body = new System.Drawing.RectangleF(100, 200, 150, 120);
+            var strip = SceneUi.Strip(body, 3);
+            Assert.Equal(body.Bottom, strip.Top);
+            Assert.Equal(body.Left + SceneUi.Inset, strip.Left);
+            Assert.Equal(body.Right - SceneUi.Inset, strip.Right);
+            Assert.Equal(3 * SceneUi.LineHeight + 2 * SceneUi.Padding, strip.Height);
+            Assert.Equal(0, SceneUi.Strip(body, 0).Height);
+        }
+
+        [Fact]
+        public void AStripLine_SplitsAtItsColon_IntoLabelAndValue()
+        {
+            Assert.Equal(("Volume", (string?)"105 m\u00b3"), SceneUi.Split("Volume: 105 m\u00b3"));
+            Assert.Equal(("Open", (string?)"4 edges"), SceneUi.Split("Open: 4 edges"));
+            Assert.Equal(("no colon here", (string?)null), SceneUi.Split("no colon here"));
+        }
+
+        [Fact]
+        public void TheColons_LineUpAfterTheWidestLabel()
+        {
+            Assert.Equal(10 + 42, SceneUi.ColonX(10, new[] { 30f, 42f, 25f }));
+            Assert.Equal(10, SceneUi.ColonX(10, Array.Empty<float>()));
+        }
+
+        /// <summary>The WCAG contrast ratio of two colours.</summary>
+        private static double Contrast(System.Drawing.Color a, System.Drawing.Color b)
+        {
+            static double Channel(int c) => c / 255.0 <= 0.03928 ? c / 255.0 / 12.92 : Math.Pow((c / 255.0 + 0.055) / 1.055, 2.4);
+            static double Luminance(System.Drawing.Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+            var (high, low) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
+            return (high + 0.05) / (low + 0.05);
         }
 
         [Fact]
@@ -147,7 +174,7 @@ namespace CompasAcoustics.Grasshopper.Tests
 
         [Fact]
         public void SceneLines_Closed() =>
-            Assert.Equal(new[] { ("Volume: 105 m3", StripTone.Normal), ("Area: 142 m2", StripTone.Normal), ("Faces: 6", StripTone.Normal) },
+            Assert.Equal(new[] { ("Volume: 105 m³", StripTone.Normal), ("Area: 142 m²", StripTone.Normal), ("Faces: 6", StripTone.Normal) },
                 MessageText.SceneLines(Closed(), 0));
 
         [Fact]
@@ -155,7 +182,7 @@ namespace CompasAcoustics.Grasshopper.Tests
         {
             var edges = Enumerable.Range(0, 4).Select(i => new Line(new Point3d(i, 0, 0), new Point3d(i, 1, 0))).ToArray();
             var lines = MessageText.SceneLines(new SceneCheck(null, null, false, true, edges, 6, 6, false), 98);
-            Assert.Equal(new[] { ("Open: 4 edges", StripTone.Error), ("Area: 98 m2", StripTone.Normal), ("Faces: 6", StripTone.Normal) }, lines);
+            Assert.Equal(new[] { ("Open: 4 edges", StripTone.Error), ("Area: 98 m²", StripTone.Normal), ("Faces: 6", StripTone.Normal) }, lines);
             Assert.DoesNotContain(lines, l => l.text.StartsWith("Volume"));
         }
 
@@ -171,8 +198,8 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void SceneLines_UnknownCheck()
         {
-            Assert.Equal(new[] { ("Area: 98 m2", StripTone.Normal) }, MessageText.SceneLines(null, 98));
-            Assert.Equal(new[] { ("Volume: 105 m3", StripTone.Normal), ("Area: 142 m2", StripTone.Normal) },
+            Assert.Equal(new[] { ("Area: 98 m²", StripTone.Normal) }, MessageText.SceneLines(null, 98));
+            Assert.Equal(new[] { ("Volume: 105 m³", StripTone.Normal), ("Area: 142 m²", StripTone.Normal) },
                 MessageText.SceneLines(new SceneCheck(105.0, 142.0, null, true, Array.Empty<Line>(), null, null, false), 98));
         }
 
@@ -257,7 +284,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             var scene = new RoomSceneComponent();
             Solve(scene, Inputs());
             Assert.Empty(scene.RuntimeMessages(GH_RuntimeMessageLevel.Warning));
-            Assert.Equal(new[] { ("Volume: 105 m3", StripTone.Normal), ("Area: 142 m2", StripTone.Normal), ("Faces: 6", StripTone.Normal) }, scene.StripLines);
+            Assert.Equal(new[] { ("Volume: 105 m³", StripTone.Normal), ("Area: 142 m²", StripTone.Normal), ("Faces: 6", StripTone.Normal) }, scene.StripLines);
         }
     }
 }

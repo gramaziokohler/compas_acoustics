@@ -71,7 +71,8 @@ namespace CompasAcoustics.Grasshopper
             // a run started while the room was closed stops; its input stays cancelled, and Run starts a new one
             Runs.CancelAll();
             Error(text);
-            Status(text);
+            // the strip is as wide as the body: the reason and what to do, a line each
+            Status(text.Replace(": ", "\n"));
             SetResponses(access, scene);
             return true;
         }

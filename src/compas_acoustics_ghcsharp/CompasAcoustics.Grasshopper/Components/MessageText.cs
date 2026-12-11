@@ -49,8 +49,8 @@ namespace CompasAcoustics.Grasshopper
             if (check is { IsClosed: false })
                 lines.Add((check.HasBoundary ? $"Open: {check.OpenEdges.Count} edges" : "Open: no boundary", StripTone.Error));
             else if (check?.Volume is double v)
-                lines.Add((string.Format(c, "Volume: {0:0} m3", v), StripTone.Normal));
-            lines.Add((string.Format(c, "Area: {0:0} m2", check?.Area ?? fallbackArea), StripTone.Normal));
+                lines.Add((string.Format(c, "Volume: {0:0} m³", v), StripTone.Normal));
+            lines.Add((string.Format(c, "Area: {0:0} m²", check?.Area ?? fallbackArea), StripTone.Normal));
             if (check is { IsClosed: not null, FaceCount: int faces })
                 lines.Add((string.Format(c, "Faces: {0}", faces), check.TooManyFaces ? StripTone.Warning : StripTone.Normal));
             return lines.ToArray();
