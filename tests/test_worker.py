@@ -548,6 +548,70 @@ def test_a_call_without_an_id_is_answered(service):
     assert service.call("info")["compas_acoustics"] == compas_acoustics.__version__
 
 
+def hang_up_during(request, port):
+    """Send ``request`` and reset the connection before the worker answers."""
+    import socket
+    import struct
+    import time
+
+    connection = socket.create_connection(("127.0.0.1", port))
+    connection.sendall(request)
+    time.sleep(0.1)
+    connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # close with a reset
+    connection.close()
+
+
+@pytest.fixture
+def slow_service(monkeypatch):
+    """An in-process service whose progress and ``info`` answer late; ``.done`` is set once a request is closed."""
+    import threading
+    import time
+
+    from compas_acoustics.worker import api
+    from compas_acoustics.worker import jobs
+    from compas_acoustics.worker.service import WorkerService
+
+    def late(answer):
+        def call(*args, **kwargs):
+            time.sleep(0.5)
+            return answer
+
+        return call
+
+    monkeypatch.setattr(jobs, "status", late({"stage": "rays", "done": 1, "of": 2, "cancelled": False}))
+    monkeypatch.setattr(api, "info", late({"compas_acoustics": compas_acoustics.__version__}))
+    server = WorkerService(("127.0.0.1", 0), "secret")
+    server.done = threading.Event()
+    close = server.shutdown_request
+
+    def closed(request):
+        close(request)
+        server.done.set()
+
+    server.shutdown_request = closed
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def test_a_client_that_leaves_a_progress_request_is_not_logged(slow_service, capsys):
+    request = b"GET /progress/job HTTP/1.0\r\nAuthorization: Bearer secret\r\n\r\n"
+    hang_up_during(request, slow_service.server_address[1])
+    assert slow_service.done.wait(5)
+    assert capsys.readouterr().err == ""
+
+
+def test_a_client_that_leaves_a_call_gets_one_line_in_the_log(slow_service, capsys):
+    from compas_pb import pb_dump_bts
+
+    body = pb_dump_bts({"args": [], "kwargs": {}})
+    request = b"POST /api/info HTTP/1.0\r\nAuthorization: Bearer secret\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+    hang_up_during(request, slow_service.server_address[1])
+    assert slow_service.done.wait(5)
+    assert capsys.readouterr().err == "info: the client left before the answer was sent\n"
+
+
 def recorded_stages(monkeypatch):
     from compas_acoustics.worker import jobs
 
