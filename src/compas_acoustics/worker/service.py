@@ -104,13 +104,21 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def _answer(self, status, body, content_type=CONTENT_TYPE):
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        # HTTP/1.0 closes after each answer; without the header .NET's HttpClient at times reuses the closed connection
-        self.send_header("Connection", "close")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            # HTTP/1.0 closes after each answer; without the header .NET's HttpClient at times reuses the closed
+            # connection
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            # The client left. Its 2 s progress, ping and cancel requests do so while a long stage holds the GIL:
+            # no news. A call's result is lost, though, which the log should show.
+            self.close_connection = True
+            if self.path.startswith("/api/"):
+                print(f"{self.path[len('/api/') :]}: the client left before the answer was sent", file=sys.stderr, flush=True)
 
     def do_GET(self):
         if self.path == "/ping":

@@ -55,7 +55,10 @@ namespace CompasAcoustics.Grasshopper.Tests
                 or nameof(SimulateMonoComponent) or nameof(SimulateBinauralComponent) or nameof(SimulateAmbisonicsComponent)
                 or nameof(AnalyseIrComponent) or nameof(AuraliseComponent);
             var visualise = typeName is nameof(VisualiseEnergyMapComponent) or nameof(VisualiseRaysComponent) or nameof(VisualiseBilliardComponent) or nameof(VisualiseReflectionsComponent);
-            Assert.Equal(visualise ? ComponentBase.VisualiseBodyWidth : shared ? ComponentBase.SharedBodyWidth : 0, component.MinBodyWidth);
+            // the Worker is as wide as its lines of state; through MinBodyWidth, so that its outputs sit on its right edge
+            var worker = typeName is nameof(WorkerComponent);
+            Assert.Equal(visualise ? ComponentBase.VisualiseBodyWidth : shared ? ComponentBase.SharedBodyWidth : worker ? WorkerComponent.BodyWidth : 0,
+                component.MinBodyWidth);
             Assert.Equal(Math.Max(component.MinBodyWidth, ControlLayout.MinWidth(component.BodyControls)), ComponentUi.MinBodyWidthOf(component));
         }
 
