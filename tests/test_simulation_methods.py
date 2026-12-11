@@ -213,6 +213,7 @@ def test_an_open_room_is_refused_before_any_work(method):
 
 
 def test_an_open_room_is_refused_by_a_hybrid_method():
+    pytest.importorskip("pyFDN")  # the hybrid methods need it, installed from Python 3.11
     from compas_acoustics.simulation_methods import Binaural
     from model_check_scenes import scene_missing_one_wall_with_pair
 

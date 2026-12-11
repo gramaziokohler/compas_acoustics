@@ -1,7 +1,10 @@
 import pytest
 from compas.colors import Color
 
-pytest.importorskip("compas_viewer")
+try:
+    import compas_viewer  # noqa: F401
+except ImportError as error:  # not installed, or its Qt does not load (a Linux runner has no libEGL)
+    pytest.skip("compas_viewer does not load: {}".format(error), allow_module_level=True)
 
 from model_check_scenes import closed_scene_with_pair  # noqa: E402
 from model_check_scenes import scene_missing_one_wall_with_pair  # noqa: E402
