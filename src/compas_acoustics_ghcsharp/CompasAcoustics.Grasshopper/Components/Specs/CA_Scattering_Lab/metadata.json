@@ -1,0 +1,92 @@
+{
+    "name": "Scattering Lab",
+    "nickname": "Lab",
+    "category": "COMPAS Acoustics",
+    "subcategory": "Lab",
+    "description": "Measure the random-incidence scattering coefficient of a sample in the octave bands. The geometric method runs when its inputs change; kirchhoff and bem take minutes to hours and start only when Run is pressed.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "sample",
+                "description": "Sample from Scattering Sample.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "method",
+                "description": "geometric (seconds), kirchhoff or bem (minutes to hours, they start with Run).",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str",
+                "default": "geometric"
+            },
+            {
+                "name": "preset",
+                "description": "Source directions to measure from: survey (13, quick, for a first look) or standard (97, for the values a room model uses).",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str",
+                "default": "survey"
+            },
+            {
+                "name": "band_range",
+                "description": "iso (100 to 5000 Hz) or extended (to 8000 Hz).",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str",
+                "default": "iso"
+            },
+            {
+                "name": "n_rays",
+                "description": "Optional. Number of rays. Geometric method only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "max_bounces",
+                "description": "Optional. Reflections a ray may make inside the relief before it counts as lost. Raise it when the Lab warns about lost rays. Geometric method only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "cache_dir",
+                "description": "Optional. NumCalc's project folder, so that an interrupted run resumes. bem only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            },
+            {
+                "name": "run",
+                "description": "Run kirchhoff or bem when true: the body's Run button, or a Button or Boolean Toggle wired here. The geometric method runs without it.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "result",
+                "description": "The scattering result, for Polar Preview."
+            },
+            {
+                "name": "scattering",
+                "description": "Scattering coefficients of the 7 octave bands from 125 Hz to 8 kHz, for Construct Material.",
+                "typeHintID": "float"
+            },
+            {
+                "name": "diffusion",
+                "description": "Normalised diffusion coefficient (ISO 17497-2) of each simulated octave band, one per value of octaves.",
+                "typeHintID": "float"
+            },
+            {
+                "name": "octaves",
+                "description": "The simulated octave bands, in Hz.",
+                "typeHintID": "int"
+            }
+        ]
+    }
+}

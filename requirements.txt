@@ -1,0 +1,14 @@
+compas >=2.13, <3.0
+# Data types as protobuf messages (compas_acoustics.pb): the worker's wire format
+compas_pb >=1.2, <2.0
+pyroomacoustics >=0.10.1, <0.11
+matplotlib >=3.10, <4.0
+sounddevice
+soundfile
+sofar
+pyfar >=0.8.0
+pyrato >=1.0.0
+spharpy >=1.0
+# The hybrid method. pyFDN requires flamo and with it PyTorch, which only its training modules use
+pyFDN >=0.7, <0.8
+multislope >=0.1.1

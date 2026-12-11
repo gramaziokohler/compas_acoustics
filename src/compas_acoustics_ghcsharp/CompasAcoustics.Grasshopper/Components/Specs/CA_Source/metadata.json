@@ -1,0 +1,52 @@
+{
+    "name": "Source",
+    "nickname": "Source",
+    "subcategory": "Elements",
+    "description": "Create a sound source, such as a loudspeaker or a talker, at a position and facing a direction. Choose its directivity and, optionally, its anechoic sound on the body.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "position",
+                "description": "Position of the source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "point"
+            },
+            {
+                "name": "name",
+                "description": "Name of the source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            },
+            {
+                "name": "direction",
+                "description": "Direction the source faces.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "vector"
+            },
+            {
+                "name": "spl",
+                "description": "Sound pressure level at 1 m on the source's axis, in dB: one value per octave band from 125 Hz to 8 kHz, or one for every band. Empty: 120 dB.",
+                "optional": true,
+                "scriptParamAccess": 1,
+                "typeHintID": "float"
+            },
+            {
+                "name": "sound",
+                "description": "Anechoic sound of the source, which Auralise uses in place of its own: a bundled recording or a file loaded with Load... on the body, or a File Path wired here, which takes precedence. Empty: the sound chosen on Auralise.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "source",
+                "description": "The source."
+            }
+        ]
+    }
+}

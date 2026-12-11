@@ -1,0 +1,80 @@
+{
+    "name": "Polar Preview",
+    "nickname": "Polar",
+    "category": "COMPAS Acoustics",
+    "subcategory": "Lab",
+    "description": "Draw the polar response of a scattering result: the level the sample reflects into every direction, for one incidence direction and one octave band, as a balloon coloured by level.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "result",
+                "description": "Scattering result from Scattering Lab.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "preview",
+                "description": "Incidence direction, one of the result's preview sources.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 0
+            },
+            {
+                "name": "octave",
+                "description": "Octave band in Hz, one that the result simulated.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 1000
+            },
+            {
+                "name": "body",
+                "description": "sample, or reference for the flat reference of the same size.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str",
+                "default": "sample"
+            },
+            {
+                "name": "radius",
+                "description": "Radius of the loudest direction, in metres.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float",
+                "default": 1.0
+            },
+            {
+                "name": "floor_db",
+                "description": "Lowest level drawn, in dB. Quieter directions sit near the centre.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float",
+                "default": -30.0
+            },
+            {
+                "name": "centre",
+                "description": "Optional. Centre of the balloon. Empty: the top centre of the sample.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "point"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "mesh",
+                "description": "The balloon, coloured by level."
+            },
+            {
+                "name": "levels",
+                "description": "The level in dB of each direction."
+            },
+            {
+                "name": "source",
+                "description": "A line towards the incidence direction."
+            }
+        ]
+    }
+}

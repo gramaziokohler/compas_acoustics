@@ -1,0 +1,12 @@
+attrs >=17.4
+build
+bump-my-version
+compas_invocations2
+invoke >=0.14
+# invoke sync-authors reads CITATION.cff
+pyyaml
+ruff
+twine
+wheel
+
+compas_viewer >=2.0, <3.0

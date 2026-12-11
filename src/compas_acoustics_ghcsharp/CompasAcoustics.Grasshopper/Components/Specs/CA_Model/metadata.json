@@ -1,0 +1,52 @@
+{
+    "name": "Acoustic Scene",
+    "nickname": "Scene",
+    "subcategory": "Model",
+    "description": "Create an acoustic scene from objects, sources and receivers. Choose its sampling rate on the body.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "objects",
+                "description": "Acoustic objects of the room.",
+                "optional": false,
+                "scriptParamAccess": 1,
+                "typeHintID": "ghdoc",
+                "flatten": true
+            },
+            {
+                "name": "sources",
+                "description": "Sources.",
+                "optional": false,
+                "scriptParamAccess": 1,
+                "typeHintID": "ghdoc",
+                "flatten": true
+            },
+            {
+                "name": "receivers",
+                "description": "Receivers.",
+                "optional": false,
+                "scriptParamAccess": 1,
+                "typeHintID": "ghdoc",
+                "flatten": true
+            },
+            {
+                "name": "name",
+                "description": "Name of the scene. Plot 2D uses it to tell results apart.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "scene",
+                "description": "The acoustic scene."
+            },
+            {
+                "name": "open_edges",
+                "description": "The edges where the room is open, as lines. The Scene preview draws them in red."
+            }
+        ]
+    }
+}

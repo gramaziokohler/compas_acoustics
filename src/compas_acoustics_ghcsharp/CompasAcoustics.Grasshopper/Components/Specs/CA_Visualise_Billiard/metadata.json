@@ -1,0 +1,83 @@
+{
+    "name": "Visualise Billiard",
+    "nickname": "Billiard",
+    "subcategory": "Display",
+    "description": "Trace rays from the scene's sources and play them as balls bouncing through the room, each changing colour at every reflection. Play, pause, rewind and scrub the time on the body.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "scene",
+                "description": "Acoustic scene object.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "source_idx",
+                "description": "Index of the source to play from. Empty: every source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "n_balls",
+                "description": "Number of balls per source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 500
+            },
+            {
+                "name": "max_order",
+                "description": "Highest reflection order of each ball.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 10
+            },
+            {
+                "name": "direction",
+                "description": "Optional. Axis of a cone to send the balls into, from each source. Needs angle.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "vector"
+            },
+            {
+                "name": "angle",
+                "description": "Optional. Half angle of the cone in degrees. Needs direction.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            },
+            {
+                "name": "order",
+                "description": "Play only the first reflections of each ball, up to this order. Empty: all.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "time",
+                "description": "Time in ms: the balls where sound has travelled at that time, or where playback stops.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            },
+            {
+                "name": "speed",
+                "description": "Playback speed as a factor: 1 plays the whole field in 10 s, 2 twice as fast.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "particles",
+                "typeHintID": "point",
+                "description": "The balls still travelling at the time, as points."
+            }
+        ]
+    }
+}

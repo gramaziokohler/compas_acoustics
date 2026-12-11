@@ -1,0 +1,135 @@
+{
+    "name": "Simulate Ambisonics",
+    "nickname": "SimAmbi",
+    "subcategory": "Simulation",
+    "description": "Simulate ambisonic room impulse responses (ACN, SN3D): image sources, optional edge diffraction around obstacles and at the edges of the room's boundary that open wider than 180 deg, and a directional feedback delay network tail. Choose the ambisonic order on the body: 1 (default) to 7. Needs a closed room.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "scene",
+                "description": "Acoustic scene object.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "tail",
+                "description": "Decay target of the tail: ray_tracing (its own ray-traced reference), reference (the connected reference), eyring or sabine (predicted, no simulation), or target (the reverberation time given in target_rt).",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            },
+            {
+                "name": "reference",
+                "description": "Optional. The irs of Simulate Mono for the same scene, for the tail to follow. Set Tail to Reference with it.",
+                "optional": true,
+                "scriptParamAccess": 1,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "target_rt",
+                "description": "Reverberation time in s for the tail target: one value for all octave bands, or eight, 63 Hz to 8 kHz.",
+                "optional": true,
+                "scriptParamAccess": 1,
+                "typeHintID": "float"
+            },
+            {
+                "name": "ism_order",
+                "description": "Highest image source order in the early field.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 3,
+                "namedValues": [
+                    [
+                        "0",
+                        0
+                    ],
+                    [
+                        "1",
+                        1
+                    ],
+                    [
+                        "2",
+                        2
+                    ],
+                    [
+                        "3",
+                        3
+                    ],
+                    [
+                        "4",
+                        4
+                    ],
+                    [
+                        "5",
+                        5
+                    ],
+                    [
+                        "6",
+                        6
+                    ],
+                    [
+                        "7",
+                        7
+                    ],
+                    [
+                        "8",
+                        8
+                    ],
+                    [
+                        "9",
+                        9
+                    ],
+                    [
+                        "10",
+                        10
+                    ]
+                ]
+            },
+            {
+                "name": "diffraction",
+                "description": "Edge diffraction around obstacles and the room's outer edges: none, udfa or btms (slow).",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            },
+            {
+                "name": "late_envelope",
+                "description": "How the late field follows the reference: omni (its level per band), directional (also its direction per delay line) or off. Not used with an Eyring, Sabine or target tail.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            },
+            {
+                "name": "n_rays",
+                "description": "Number of rays per source that the method traces. Empty: a count from the room's volume (20000 with the late envelope off). More rays give a smoother tail and a longer run.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "seed",
+                "description": "Seed of the random parts of the simulation: the same seed gives the same responses.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 42
+            },
+            {
+                "name": "run",
+                "description": "Simulate when true: the body's Run button, or a Button or Boolean Toggle wired here. Until then the component passes on the responses of the last run.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "irs",
+                "description": "The ambisonic impulse responses, one per source and receiver. Connect them to Analyse Impulse Response, Audio Player or Auralise."
+            }
+        ]
+    }
+}

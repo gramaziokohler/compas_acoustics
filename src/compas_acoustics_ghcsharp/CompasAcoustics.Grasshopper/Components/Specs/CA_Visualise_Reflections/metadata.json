@@ -1,0 +1,55 @@
+{
+    "name": "Visualise Reflections",
+    "nickname": "Reflections",
+    "subcategory": "Display",
+    "description": "Draw the specular reflection paths from the scene's sources to its receivers, one colour per order.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "scene",
+                "description": "Acoustic scene object.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "order",
+                "description": "Reflection orders to draw, 0 for the direct sound. Empty: the first order.",
+                "optional": true,
+                "scriptParamAccess": 1,
+                "typeHintID": "int"
+            },
+            {
+                "name": "source_idx",
+                "description": "Index of the source. Empty: every source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "receiver_idx",
+                "description": "Index of the receiver. Empty: every receiver.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "reflections",
+                "description": "The specular reflections of the chosen orders and pairs."
+            },
+            {
+                "name": "order",
+                "typeHintID": "int",
+                "description": "The reflection order of each path."
+            },
+            {
+                "name": "time",
+                "typeHintID": "float",
+                "description": "The travel time of each path, in ms."
+            }
+        ]
+    }
+}

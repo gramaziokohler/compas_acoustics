@@ -1,0 +1,19 @@
+{
+    "name": "Audio Player",
+    "nickname": "Player",
+    "subcategory": "Auralisation",
+    "description": "Show and play an audio signal: an auralisation from Auralise, an impulse response from a Simulate component, or an audio file. Play, pause, seek and set the volume on the body; Normalize plays the signal at full level. Ambisonic signals are shown but not played.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "audio",
+                "description": "An auralisation from Auralise, an impulse response from a Simulate component, or an audio file path. Turn Normalize on to hear a quiet impulse response.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            }
+        ],
+        "outputParameters": []
+    }
+}
