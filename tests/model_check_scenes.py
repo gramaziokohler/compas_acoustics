@@ -23,7 +23,7 @@ def _with_pair(scene, source=(2.0, 2.0, 1.5), receiver=(5.0, 3.0, 1.5)):
 
 
 def closed_scene():
-    """A 7 x 5 x 3 m shoebox, 105 m3, six faces."""
+    """A 7 x 5 x 3 m shoebox, 105 m³, six faces."""
     scene = Scene("closed")
     scene.add_acoustic_objects(AcousticObjectsLibrary.shoebox_room(7, 5, 3, materials=WALL))
     return scene

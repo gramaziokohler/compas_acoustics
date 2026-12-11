@@ -22,7 +22,7 @@ def test_a_closed_room_checks_clean():
 def test_a_closed_room_reports_its_volume():
     check = closed_scene().check()
     assert check.volume == 105.0 or abs(check.volume - 105.0) < 1e-9
-    assert str(check).splitlines()[0] == "Closed: 105 m3"
+    assert str(check).splitlines()[0] == "Closed: 105 m³"
 
 
 def test_an_open_room_lists_its_edges_as_lines_without_warning_about_it():
@@ -108,5 +108,5 @@ def test_the_check_keeps_the_other_warnings():
 def test_an_open_room_reports_the_area_of_its_surfaces():
     check = scene_missing_one_wall().check()
     assert check.volume is None and check.area == pytest.approx(142.0 - 35.0)  # the shoebox less its ceiling
-    assert obstacles_only_scene().check().area == pytest.approx(48.0)  # two 12 m2 panels, both sides exposed
+    assert obstacles_only_scene().check().area == pytest.approx(48.0)  # two 12 m² panels, both sides exposed
     assert Scene("empty").check().area is None

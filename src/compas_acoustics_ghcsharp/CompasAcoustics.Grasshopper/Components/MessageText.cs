@@ -35,7 +35,7 @@ namespace CompasAcoustics.Grasshopper
         public static string Rate(int samplingRate) => string.Format(CultureInfo.InvariantCulture, "{0:0.#} kHz", samplingRate / 1000.0);
 
         /// <summary>The Acoustic Object's strip: its surface.</summary>
-        public static string Object(double area) => string.Format(CultureInfo.InvariantCulture, "Total area: {0:0.#} m2", area);
+        public static string Object(double area) => string.Format(CultureInfo.InvariantCulture, "Total area: {0:0.#} m²", area);
 
         /// <summary>
         /// The Scene's strip, a line each: the room's volume, or where it is open (red) when the check says it does not close;

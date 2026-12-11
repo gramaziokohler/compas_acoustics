@@ -35,9 +35,9 @@ class ModelCheck:
     has_boundary : bool
         Whether any surface has ``role='boundary'``.
     volume : float, optional
-        The air volume in m3; ``None`` unless the room is closed.
+        The air volume in m³; ``None`` unless the room is closed.
     area : float, optional
-        The surface area exposed to the air in m2, open room or not; ``None`` for a scene without surfaces.
+        The surface area exposed to the air in m², open room or not; ``None`` for a scene without surfaces.
     """
 
     is_closed: bool
@@ -90,7 +90,7 @@ class ModelCheck:
 
     def __str__(self) -> str:
         if self.is_closed:
-            lines = [f"Closed: {self.volume:g} m3"]
+            lines = [f"Closed: {self.volume:g} m³"]
         elif self.open_edges:
             lines = [f"Open: {len(self.open_edges)} open or non-manifold edges"]
         elif self.face_count == 0:

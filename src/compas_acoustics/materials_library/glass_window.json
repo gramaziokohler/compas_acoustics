@@ -11,7 +11,7 @@
         ],
         "category": "Glass",
         "data_origin": "pyroomacoustics",
-        "description": "Glass window, 0.68 kg/m2. Imported from pyroomacoustics (Glazing) at ff7d61f.",
+        "description": "Glass window, 0.68 kg/m\u00b2. Imported from pyroomacoustics (Glazing) at ff7d61f.",
         "name": "glass_window",
         "scattering_coefficients": [],
         "transmission_coefficients": []

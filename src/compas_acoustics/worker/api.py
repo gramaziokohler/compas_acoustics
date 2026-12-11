@@ -230,7 +230,7 @@ def make_scene(objects, sources, receivers, name=None, sampling_rate=None):
 
 
 def room_measures(scene):
-    """``{"volume", "area"}`` of ``scene`` as the simulation methods take them, in m3 and m2: the volume its surfaces
+    """``{"volume", "area"}`` of ``scene`` as the simulation methods take them, in m³ and m²: the volume its surfaces
     close (None if they close none) and the area exposed to the air, the ``S`` of Sabine and Eyring (None without
     surfaces)."""
     try:

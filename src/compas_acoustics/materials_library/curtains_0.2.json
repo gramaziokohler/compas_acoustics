@@ -11,7 +11,7 @@
         ],
         "category": "Textiles & Curtains",
         "data_origin": "pyroomacoustics",
-        "description": "Curtains (0.2 kg/m2) hung 90 mm from wall. Imported from pyroomacoustics (Curtains) at ff7d61f.",
+        "description": "Curtains (0.2 kg/m\u00b2) hung 90 mm from wall. Imported from pyroomacoustics (Curtains) at ff7d61f.",
         "name": "curtains_0.2",
         "scattering_coefficients": [],
         "transmission_coefficients": []

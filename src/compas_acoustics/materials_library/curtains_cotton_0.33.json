@@ -11,7 +11,7 @@
         ],
         "category": "Textiles & Curtains",
         "data_origin": "pyroomacoustics",
-        "description": "Cotton cloth (0.33 kg/m2) folded to 7/8 area. Imported from pyroomacoustics (Curtains) at ff7d61f. Not given above 4000 Hz upstream, the last value is repeated.",
+        "description": "Cotton cloth (0.33 kg/m\u00b2) folded to 7/8 area. Imported from pyroomacoustics (Curtains) at ff7d61f. Not given above 4000 Hz upstream, the last value is repeated.",
         "name": "curtains_cotton_0.33",
         "scattering_coefficients": [],
         "transmission_coefficients": []

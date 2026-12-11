@@ -182,6 +182,6 @@ def eyring_absorption(
         )
         with_air = " with the air's absorption" if air_absorption else ""
         raise ValueError(
-            f"target_rt cannot be reached in this room ({volume:.4g} m3, {area:.4g} m2) with one absorption coefficient on every surface, by Eyring{with_air}: {bands}."
+            f"target_rt cannot be reached in this room ({volume:.4g} m³, {area:.4g} m²) with one absorption coefficient on every surface, by Eyring{with_air}: {bands}."
         )
     return alpha

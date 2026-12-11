@@ -106,6 +106,11 @@ PRA_OVERRIDES = {
 }
 
 
+def superscript_units(text):
+    """``text`` with square and cubic metres written m² and m³ (``kg/m3`` -> ``kg/m³``, ``per m2`` -> ``per m²``)."""
+    return re.sub(r"(?<=[ /])m([23])\b", lambda m: "m" + {"2": "\u00b2", "3": "\u00b3"}[m.group(1)], text)
+
+
 def pra_group_category(group):
     # groups carry a qualifier, e.g. "Seating (2 seats per m2)"
     for prefix, category in PRA_GROUPS.items():
@@ -134,7 +139,7 @@ def import_pyroomacoustics(ref):
                 AcousticMaterial(
                     name=key,
                     absorption_coefficients=coefficients,
-                    description=" ".join(notes),
+                    description=superscript_units(" ".join(notes)),
                     category=PRA_OVERRIDES.get(key, group_category),
                     data_origin=backend,
                 )
