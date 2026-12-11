@@ -16,6 +16,12 @@ namespace CompasAcoustics.Grasshopper
         protected override string SpecKey => "CA_Worker";
         public override Guid ComponentGuid => new Guid("5f0b1c2e-7a43-5d8e-9c61-2b7e4a9d3f10");
 
+        /// <summary>The narrowest the body is drawn, for its lines of state.</summary>
+        public const float BodyWidth = 150;
+
+        // through the layout of ComponentUi, which moves the ports to the edges of the wider box
+        public override float MinBodyWidth => BodyWidth;
+
         protected override IGH_Param? CreateParam(PortSpec port, bool input) => port.Name switch
         {
             "running" => new Param_Boolean(),
@@ -163,13 +169,6 @@ namespace CompasAcoustics.Grasshopper
         public WorkerUi(WorkerComponent owner) : base(owner) { }
 
         protected override float ExtraHeight => 3 * LineHeight + 4;
-
-        protected override void Layout()
-        {
-            base.Layout();
-            var b = Bounds;
-            Bounds = new RectangleF(b.X, b.Y, Math.Max(b.Width, 150), b.Height);
-        }
 
         protected override void RenderExtra(GH_Canvas canvas, Graphics g)
         {

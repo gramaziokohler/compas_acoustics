@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The Scene preview in Grasshopper is on by default.
 * Square and cubic metres read m² and m³ in Grasshopper strips, Python messages and material descriptions.
 * The worker log no longer fills with broken-pipe tracebacks when Grasshopper stops waiting for a progress check during a long simulation. A simulation whose caller left before its result arrived gets one line in the log.
+* The Grasshopper Worker component's outputs take a wire again: they sat inside its body, away from its right edge.
 
 ### Removed
 
