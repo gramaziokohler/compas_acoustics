@@ -1,0 +1,308 @@
+{
+  "components": {
+    "CA_Acoustic_Object": {
+      "hash": "53b165034d12",
+      "inputs": [
+        "geometry",
+        "material",
+        "name"
+      ],
+      "outputs": [
+        "acoustic_object"
+      ]
+    },
+    "CA_Analyse_IR": {
+      "hash": "05ecadba18ab",
+      "inputs": [
+        "irs",
+        "source_idx",
+        "receiver_idx"
+      ],
+      "outputs": [
+        "parameters",
+        "time",
+        "frequency"
+      ]
+    },
+    "CA_Audio_Player": {
+      "hash": "574ac7d2726e",
+      "inputs": [
+        "audio"
+      ],
+      "outputs": []
+    },
+    "CA_Auralise": {
+      "hash": "ee2e0bfa9aeb",
+      "inputs": [
+        "irs",
+        "source_idx",
+        "receiver_idx",
+        "sound"
+      ],
+      "outputs": [
+        "signals"
+      ]
+    },
+    "CA_Construct_Material": {
+      "hash": "78e8f9a249b6",
+      "inputs": [
+        "absorption",
+        "scattering",
+        "name",
+        "category"
+      ],
+      "outputs": [
+        "material"
+      ]
+    },
+    "CA_Deconstruct_Material": {
+      "hash": "526a23606686",
+      "inputs": [
+        "material"
+      ],
+      "outputs": [
+        "absorption",
+        "scattering",
+        "name",
+        "category",
+        "data_origin"
+      ]
+    },
+    "CA_Material_Library": {
+      "hash": "7df7b453f5a2",
+      "inputs": [
+        "absorption",
+        "scattering"
+      ],
+      "outputs": [
+        "material"
+      ]
+    },
+    "CA_Model": {
+      "hash": "ad1d6fd906e3",
+      "inputs": [
+        "objects",
+        "sources",
+        "receivers",
+        "name"
+      ],
+      "outputs": [
+        "scene",
+        "open_edges"
+      ]
+    },
+    "CA_Plot_2D": {
+      "hash": "a55f6c9112ee",
+      "inputs": [
+        "data"
+      ],
+      "outputs": []
+    },
+    "CA_Polar_Preview": {
+      "hash": "d6ba38c1982f",
+      "inputs": [
+        "result",
+        "preview",
+        "octave",
+        "body",
+        "radius",
+        "floor_db",
+        "centre"
+      ],
+      "outputs": [
+        "mesh",
+        "levels",
+        "source"
+      ]
+    },
+    "CA_Receiver": {
+      "hash": "da7df14d5586",
+      "inputs": [
+        "position",
+        "name",
+        "direction"
+      ],
+      "outputs": [
+        "receiver"
+      ]
+    },
+    "CA_Scattering_Lab": {
+      "hash": "933bd6680781",
+      "inputs": [
+        "sample",
+        "method",
+        "preset",
+        "band_range",
+        "n_rays",
+        "max_bounces",
+        "cache_dir",
+        "run"
+      ],
+      "outputs": [
+        "result",
+        "scattering",
+        "diffusion",
+        "octaves"
+      ]
+    },
+    "CA_Scattering_Sample": {
+      "hash": "9e5b9e7fa9a2",
+      "inputs": [
+        "geometry",
+        "mode",
+        "diameter",
+        "reference",
+        "baseplate",
+        "symmetry",
+        "plane"
+      ],
+      "outputs": [
+        "sample"
+      ]
+    },
+    "CA_Simulate_Ambisonics": {
+      "hash": "4a6e2e37b7dd",
+      "inputs": [
+        "scene",
+        "tail",
+        "reference",
+        "target_rt",
+        "ism_order",
+        "diffraction",
+        "late_envelope",
+        "n_rays",
+        "seed",
+        "run"
+      ],
+      "outputs": [
+        "irs"
+      ]
+    },
+    "CA_Simulate_Binaural": {
+      "hash": "165fb0465b9f",
+      "inputs": [
+        "scene",
+        "tail",
+        "reference",
+        "target_rt",
+        "ism_order",
+        "diffraction",
+        "late_envelope",
+        "n_rays",
+        "seed",
+        "hrtf",
+        "run"
+      ],
+      "outputs": [
+        "irs"
+      ]
+    },
+    "CA_Simulate_Mono": {
+      "hash": "a5837fea7469",
+      "inputs": [
+        "scene",
+        "ism_order",
+        "ray_tracing",
+        "n_rays",
+        "duration",
+        "seed",
+        "run"
+      ],
+      "outputs": [
+        "irs"
+      ]
+    },
+    "CA_Source": {
+      "hash": "22bd2f0f4f51",
+      "inputs": [
+        "position",
+        "name",
+        "direction",
+        "spl",
+        "sound"
+      ],
+      "outputs": [
+        "source"
+      ]
+    },
+    "CA_Visualise_Billiard": {
+      "hash": "b962b8ac7d77",
+      "inputs": [
+        "scene",
+        "source_idx",
+        "n_balls",
+        "max_order",
+        "direction",
+        "angle",
+        "order",
+        "time",
+        "speed"
+      ],
+      "outputs": [
+        "particles"
+      ]
+    },
+    "CA_Visualise_Energy_Map": {
+      "hash": "ca8139cc30da",
+      "inputs": [
+        "scene",
+        "mesh",
+        "spacing",
+        "source_idx",
+        "frequency_bands",
+        "range",
+        "run"
+      ],
+      "outputs": [
+        "mesh",
+        "values",
+        "colours"
+      ]
+    },
+    "CA_Visualise_Rays": {
+      "hash": "7057902237ab",
+      "inputs": [
+        "scene",
+        "source_idx",
+        "n_rays",
+        "max_order",
+        "direction",
+        "angle",
+        "scattering",
+        "seed",
+        "order",
+        "time",
+        "speed"
+      ],
+      "outputs": [
+        "ray_field",
+        "rays",
+        "scattered"
+      ]
+    },
+    "CA_Visualise_Reflections": {
+      "hash": "b2136705e342",
+      "inputs": [
+        "scene",
+        "order",
+        "source_idx",
+        "receiver_idx"
+      ],
+      "outputs": [
+        "reflections",
+        "order",
+        "time"
+      ]
+    },
+    "CA_Worker": {
+      "hash": "f9e5146b8aaf",
+      "inputs": [],
+      "outputs": [
+        "python",
+        "version",
+        "running",
+        "log"
+      ]
+    }
+  }
+}

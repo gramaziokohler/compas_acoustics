@@ -1,0 +1,2 @@
+compas_invocations2[mkdocs]
+mkdocs-glightbox

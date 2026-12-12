@@ -1,0 +1,19 @@
+{
+    "name": "Plot 2D",
+    "nickname": "Plot2D",
+    "subcategory": "Display",
+    "description": "Plot acoustic parameters and impulse responses on the canvas: one chart per parameter, with a line per connected input, to compare source-receiver pairs or scenes. Choose the parameter on the body, and save the charts as a PNG image.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "data",
+                "description": "Acoustic parameters, or the time and frequency responses of Analyse Impulse Response. Connect several to compare them in the same charts.",
+                "optional": false,
+                "scriptParamAccess": 2,
+                "typeHintID": "ghdoc"
+            }
+        ],
+        "outputParameters": []
+    }
+}

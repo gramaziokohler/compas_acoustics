@@ -1,0 +1,45 @@
+{
+    "name": "Deconstruct Material",
+    "nickname": "DeMat",
+    "subcategory": "Elements",
+    "description": "Split an acoustic material into its coefficients, name, category and data origin.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "material",
+                "description": "Acoustic material to split.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "absorption",
+                "typeHintID": "float",
+                "description": "Absorption coefficients, one per octave band."
+            },
+            {
+                "name": "scattering",
+                "typeHintID": "float",
+                "description": "Scattering coefficients, one per octave band."
+            },
+            {
+                "name": "name",
+                "typeHintID": "str",
+                "description": "Name of the material."
+            },
+            {
+                "name": "category",
+                "typeHintID": "str",
+                "description": "Category of the material."
+            },
+            {
+                "name": "data_origin",
+                "typeHintID": "str",
+                "description": "Origin of the material data."
+            }
+        ]
+    }
+}

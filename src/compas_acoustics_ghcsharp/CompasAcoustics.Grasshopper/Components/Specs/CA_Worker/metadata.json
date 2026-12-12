@@ -1,0 +1,28 @@
+{
+    "name": "Worker",
+    "nickname": "Worker",
+    "subcategory": "Util",
+    "description": "Install, restart and check the worker, the Python environment that runs every simulation and analysis. Install creates the worker and starts it; the first time it can download several GB. Restart stops and starts it, and Open log shows its log.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [],
+        "outputParameters": [
+            {
+                "name": "python",
+                "description": "The worker's Python interpreter; empty when no worker is installed."
+            },
+            {
+                "name": "version",
+                "description": "The compas_acoustics version the running worker has; empty when it does not run."
+            },
+            {
+                "name": "running",
+                "description": "Whether the worker is running."
+            },
+            {
+                "name": "log",
+                "description": "What the installation did so far; empty before Install is pressed."
+            }
+        ]
+    }
+}

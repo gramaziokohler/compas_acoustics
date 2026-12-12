@@ -1,0 +1,115 @@
+{
+    "name": "Simulate Mono",
+    "nickname": "SimMono",
+    "subcategory": "Simulation",
+    "description": "Simulate mono room impulse responses with pyroomacoustics: the image source method (ISM), plus ray tracing (RT) by default. Air absorption (ISO 9613-1) is always included, as in Simulate Binaural and Simulate Ambisonics. The reference of Simulate Binaural and Simulate Ambisonics.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "scene",
+                "description": "Acoustic scene object.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "ism_order",
+                "description": "Highest image source order. With ray tracing, the ray tracer takes over after it.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 3,
+                "namedValues": [
+                    [
+                        "0",
+                        0
+                    ],
+                    [
+                        "1",
+                        1
+                    ],
+                    [
+                        "2",
+                        2
+                    ],
+                    [
+                        "3",
+                        3
+                    ],
+                    [
+                        "4",
+                        4
+                    ],
+                    [
+                        "5",
+                        5
+                    ],
+                    [
+                        "6",
+                        6
+                    ],
+                    [
+                        "7",
+                        7
+                    ],
+                    [
+                        "8",
+                        8
+                    ],
+                    [
+                        "9",
+                        9
+                    ],
+                    [
+                        "10",
+                        10
+                    ]
+                ]
+            },
+            {
+                "name": "ray_tracing",
+                "description": "Add ray tracing after the image sources. Off: image sources only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool"
+            },
+            {
+                "name": "n_rays",
+                "description": "Number of rays per source. Ray tracing only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 20000
+            },
+            {
+                "name": "duration",
+                "description": "Length of the responses in seconds. Empty: long enough for the room's decay. Ray tracing only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            },
+            {
+                "name": "seed",
+                "description": "Seed of the ray tracing: the same seed gives the same responses. Ray tracing only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 42
+            },
+            {
+                "name": "run",
+                "description": "Simulate when true: the body's Run button, or a Button or Boolean Toggle wired here. Until then the component passes on the responses of the last run.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "irs",
+                "description": "The mono impulse responses, one per source and receiver. Connect them to Analyse Impulse Response, Audio Player or Auralise. Also the reference of Simulate Binaural and Simulate Ambisonics."
+            }
+        ]
+    }
+}

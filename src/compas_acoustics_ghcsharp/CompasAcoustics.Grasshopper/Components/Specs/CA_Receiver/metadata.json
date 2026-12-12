@@ -1,0 +1,38 @@
+{
+    "name": "Receiver",
+    "nickname": "Receiver",
+    "subcategory": "Elements",
+    "description": "Create a receiver, such as a microphone or a listener, at a position and facing a direction. The direction sets the frame of ambisonic responses.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "position",
+                "description": "Position of the receiver.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "point"
+            },
+            {
+                "name": "name",
+                "description": "Name of the receiver.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "str"
+            },
+            {
+                "name": "direction",
+                "description": "Direction the receiver faces. Empty: +x.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "vector"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "receiver",
+                "description": "The receiver."
+            }
+        ]
+    }
+}

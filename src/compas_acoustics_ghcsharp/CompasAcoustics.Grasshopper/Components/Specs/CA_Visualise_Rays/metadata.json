@@ -1,0 +1,104 @@
+{
+    "name": "Visualise Rays",
+    "nickname": "Rays",
+    "subcategory": "Display",
+    "description": "Trace rays from the scene's sources and draw each one as a polyline over its wall hits, with the scattered rays when scattering is on. Play, pause, rewind and scrub the time on the body to watch the rays grow.",
+    "exposure": 2,
+    "ports": {
+        "inputParameters": [
+            {
+                "name": "scene",
+                "description": "Acoustic scene object.",
+                "optional": false,
+                "scriptParamAccess": 0,
+                "typeHintID": "ghdoc"
+            },
+            {
+                "name": "source_idx",
+                "description": "Index of the source to trace from. Empty: every source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "n_rays",
+                "description": "Number of rays per source.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 500
+            },
+            {
+                "name": "max_order",
+                "description": "Highest reflection order of each ray.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int",
+                "default": 10
+            },
+            {
+                "name": "direction",
+                "description": "Optional. Axis of a cone to send the rays into, from each source. Needs angle.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "vector"
+            },
+            {
+                "name": "angle",
+                "description": "Optional. Half angle of the cone in degrees. Needs direction.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            },
+            {
+                "name": "scattering",
+                "description": "Also trace scattered rays at the reflections.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool"
+            },
+            {
+                "name": "seed",
+                "description": "Seed of the scattered rays. Empty: a new seed each run. Scattering only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "order",
+                "description": "Draw only the first reflections of each ray, up to this order. Empty: all. The ray_field output stays whole.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "int"
+            },
+            {
+                "name": "time",
+                "description": "Time in ms: the rays as far as sound has travelled at that time, or where playback stops.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            },
+            {
+                "name": "speed",
+                "description": "Playback speed as a factor: 1 draws the whole ray field in 10 s, 2 twice as fast.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "float"
+            }
+        ],
+        "outputParameters": [
+            {
+                "name": "ray_field",
+                "description": "The whole ray field."
+            },
+            {
+                "name": "rays",
+                "description": "The rays as polylines, up to order."
+            },
+            {
+                "name": "scattered",
+                "description": "The scattered rays as polylines; empty without scattering."
+            }
+        ]
+    }
+}
