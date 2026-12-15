@@ -271,6 +271,8 @@ def _image_source_energy(geometry, sources, mics, fs, order, air_absorption, ban
     pra_sources = [source_to_pra(s) for s in sources]
     for source in pra_sources:
         room.add_soundsource(source)
+    # from_scene tested the points: the search would test each again for every source, most of its time on a large map
+    room.is_inside = lambda p, include_borders=True: True
     room.add_microphone_array(pra.MicrophoneArray(mics.T, fs))
     room.image_source_model()
     centres = np.asarray(room.octave_bands.centers, dtype=float)

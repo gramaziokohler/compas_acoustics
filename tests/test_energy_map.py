@@ -124,6 +124,16 @@ def test_points_outside_the_room_are_nan_and_warn():
     assert np.all(np.isfinite(m.spl()[:2]))
 
 
+def test_each_point_is_tested_for_being_inside_once(monkeypatch):
+    from compas_acoustics.room.geometry import RoomGeometry
+
+    tested, real = [], RoomGeometry.is_inside
+    monkeypatch.setattr(RoomGeometry, "is_inside", lambda self, p: tested.append(tuple(np.round(p, 3))) or real(self, p))
+    points = [[3.125 + 0.25 * i, 2.125, 1.2] for i in range(4)]
+    EnergyMap.from_scene(shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)]), points, n_rays=1000)
+    assert [tested.count(tuple(p)) for p in points] == [1, 1, 1, 1]
+
+
 def test_two_sources_add_incoherently():
     one = EnergyMap.from_scene(shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)]), [[4, 3, 1.2]], n_rays=4000, seed=1)
     two = EnergyMap.from_scene(shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)] * 2), [[4, 3, 1.2]], n_rays=4000, seed=1)
