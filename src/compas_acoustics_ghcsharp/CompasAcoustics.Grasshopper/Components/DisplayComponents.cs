@@ -482,8 +482,26 @@ namespace CompasAcoustics.Grasshopper
             PreviewSwitch,
             new DropdownControl("frequency_bands", new[] { "", "0", "1", "2", "3", "4", "5", "6" }, "", new[] { "Full (A-weighted)" }.Concat(Bands).ToArray()),
             SceneIndices.SourceDropdown,
+            new ToggleControl("survey", "Survey", Default: false),
             new ButtonControl("run", "Run"),
         };
+
+        /// <summary>
+        /// A definition saved before survey: the input is set aside while Grasshopper reads the saved ones by position, and
+        /// takes its place after it, off, hidden when the definition saved its control inputs hidden.
+        /// </summary>
+        public override bool Read(GH_IReader reader)
+        {
+            if (SavedControlPort(reader, "survey") || Params.Input.Find(p => p.Name == "survey") is not { } survey)
+                return base.Read(reader);
+            Params.UnregisterInputParameter(survey, false);
+            var read = base.Read(reader);
+            var run = Params.Input.FindIndex(p => p.Name == "run");
+            Params.RegisterInputParam(survey, run < 0 ? Params.Input.Count : run);
+            Params.OnParametersChanged();
+            HideNewControlPortsAsRead(new[] { "survey" });
+            return read;
+        }
 
         /// <summary>
         /// Why the map waits, while it does: it runs only on a press, since it takes seconds and shares the worker with the
@@ -491,6 +509,13 @@ namespace CompasAcoustics.Grasshopper
         /// </summary>
         public static (string text, bool changed)? Waiting(RunDecision decision) => decision.Kind != RunKind.Idle ? null
             : decision.Result == null ? ("press Run", false) : ("inputs changed, press Run", true);
+
+        /// <summary>The drawn map in one line and in full; a survey says so, so that nobody takes it for the final map.</summary>
+        public static (string status, string full) Summary(string label, double low, double high, int points, object? rays, bool survey)
+        {
+            var status = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}{1} {2:0.0} to {3:0.0} dB", survey ? "Survey: " : "", label, low, high);
+            return (status, $"{status}\n{points} points" + (rays != null ? $", {rays} rays per source" : ""));
+        }
 
         protected override IGH_Param? CreateParam(PortSpec port, bool input) => (input, port.Name) switch
         {
@@ -545,14 +570,16 @@ namespace CompasAcoustics.Grasshopper
                 mesh.Faces.Select(MeshConversion.Corners).ToArray(), spacing);
             var centres = EnergyMapColours.FaceCentres(corners, faceCorners);
             // the image source order, the rays and their seed are the worker's: the same scene gives the same map
-            var kwargs = new Dictionary<string, object?> { ["source_index"] = Value<int>(access, "source_idx") is int s ? (long)s : null };
+            var survey = Value<bool>(access, "survey") == true;
+            var kwargs = new Dictionary<string, object?> { ["source_index"] = Value<int>(access, "source_idx") is int s ? (long)s : null, ["survey"] = survey };
             var points = centres.Select(c => (object?)MeshConversion.Xyz(c)).ToList();
             // the mesh travels with its result: while a changed mesh runs, the last map is drawn on the mesh it was made for
             var pressed = Value<bool>(access, "run") == true || Pressed("run");
-            var decision = RunInBackground(access, new Background("energy_map", new object?[] { scene.Value, points }, kwargs, (mesh, corners, faceCorners)), (outcome, _) =>
+            var decision = RunInBackground(access, new Background("energy_map", new object?[] { scene.Value, points }, kwargs, (mesh, corners, faceCorners, survey)), (outcome, _) =>
             {
                 var result = outcome.Result;
-                var (_, vertices, faces) = ((Mesh, Point3d[], int[][]))outcome.Context!;
+                // survey as it was for this map: the toggle may have changed since
+                var (_, vertices, faces, surveyed) = ((Mesh, Point3d[], int[][], bool))outcome.Context!;
                 var level = band is int index
                     ? Rows(result["spl"]).Select(row => row[index]).ToArray()
                     : Numbers(result["spl_a"]);
@@ -562,10 +589,8 @@ namespace CompasAcoustics.Grasshopper
                 _drawn = EnergyMapColours.Coloured(vertices, faces, colours);
                 _legend = EnergyMapLegend.Create(vertices, faces, level, scale.low, scale.high, EnergyMapLegend.Title(band is int t ? Bands[t] : null));
                 Box = BoxOf(vertices.Concat(_legend?.Extent ?? Array.Empty<Point3d>()));
-                Status(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.0} to {2:0.0} dB", label, scale.low, scale.high),
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.0} to {2:0.0} dB\n{3} points{4}",
-                        label, scale.low, scale.high, faces.Length,
-                        result.TryGetValue("n_rays", out var rays) && rays != null ? $", {rays} rays per source" : ""));
+                var (status, full) = Summary(label, scale.low, scale.high, faces.Length, result.TryGetValue("n_rays", out var rays) ? rays : null, surveyed);
+                Status(status, full);
                 access.SetData("mesh", _drawn);
                 access.SetDataList("values", level);
                 access.SetDataList("colours", colours);

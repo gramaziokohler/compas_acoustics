@@ -111,7 +111,7 @@
             },
             {
                 "name": "seed",
-                "description": "Seed of the random parts of the simulation: the same seed gives the same responses.",
+                "description": "Seed of the random parts of the simulation: the same seed gives the same responses on the same computer.",
                 "optional": true,
                 "scriptParamAccess": 0,
                 "typeHintID": "int",

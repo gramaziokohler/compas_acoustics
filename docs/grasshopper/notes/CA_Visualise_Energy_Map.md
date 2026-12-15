@@ -20,8 +20,17 @@ bar together.
   source's level at 1 m (`spl` on the Source). With several sources, it adds their energies.
 * It traces the rays on a 1 m grid whatever the spacing, so a finer map costs little more.
 * It scales the rays per source with the room's volume and the length of the response, for about 16000 hits per point
-  (20000 to 250000 rays), with a fixed seed: the same scene gives the same map.
+  (20000 to 250000 rays), with a fixed seed: on the same computer, the same scene gives the same map.
 * Faces outside the room or inside an obstacle turn grey, and `values` gives them NaN.
+
+### Survey
+
+Turn on Survey while you compare designs: the component traces fewer rays and draws the map sooner. The map is
+rougher, and single points can be off by a few dB, so turn Survey off for the final map. While a survey is on screen, the
+text under the component starts with "Survey:".
+
+A small room gains nothing, because its full map traces as few rays as a survey. Very fine maps gain less, because the
+component computes the direct sound and the image sources at every point either way.
 
 ### Running
 
