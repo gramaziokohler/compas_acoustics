@@ -234,8 +234,8 @@ def ray_traced_run(
     ``n_rays`` None: :func:`default_rays`. ``seed`` None: unseeded. ``air`` sets the speed of sound and
     the air absorption. ``directions``, one ``(n, 3)`` array of unit vectors in room coordinates per microphone, also
     returns the detected rays' energy by the direction nearest their last leg (``histograms``); the responses are
-    unchanged. ``searched``, the room of an earlier run that differed in ``duration`` alone, lends its image source
-    search, which does not depend on the duration: the run is bit for bit the one that searches.
+    unchanged. ``searched``, the room of an earlier run that differed in ``duration`` and ``n_rays`` alone, lends its
+    image source search, which depends on neither: the run is bit for bit the one that searches.
 
     The rays run on every core but the ones kept free (:func:`~compas_acoustics.room.processes.usable_cores`), and the
     searches in processes where they would take long here, with the same result (:func:`_searched_and_traced`): those

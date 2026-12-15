@@ -340,6 +340,33 @@ def test_a_lengthened_run_searches_once_and_is_the_run_at_its_length(monkeypatch
     assert np.array_equal(ir.ir, alone)
 
 
+@pytest.fixture
+def traces(monkeypatch):
+    """The ``(rays, duration)`` of every ray trace of a run, with ``ENOUGH_RAYS`` as the default count."""
+    import compas_acoustics.simulation_methods.pra as module
+
+    made, run = [], module.ray_traced_run
+    monkeypatch.setattr(module, "ray_traced_run", lambda *a, **k: made.append((k["n_rays"], k["duration"])) or run(*a, **k))
+    monkeypatch.setattr(module, "default_rays", lambda *a: ENOUGH_RAYS)
+    return made
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_a_run_with_many_rays_finds_its_length_with_the_default_rays(traces):
+    simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(n_rays=2 * ENOUGH_RAYS, seed=1))
+    rays = [n for n, _ in traces]
+    assert rays[0] == ENOUGH_RAYS and rays[-1] == 2 * ENOUGH_RAYS
+    # the first trace takes the default length, None, and the full one the length the short ones found
+    assert traces[0][1] is None and traces[rays.index(2 * ENOUGH_RAYS)][1] is not None
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("settings", [{"n_rays": ENOUGH_RAYS}, {"n_rays": 500}, {"n_rays": 2 * ENOUGH_RAYS, "duration": 0.5}])
+def test_a_run_with_the_default_rays_or_a_given_duration_traces_no_short_one(traces, settings):
+    simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(seed=1, **settings))
+    assert {n for n, _ in traces} == {settings["n_rays"]}
+
+
 @pytest.mark.parametrize("order", [0, 3])
 def test_a_run_that_takes_over_a_search_is_the_run_that_searches(monkeypatch, order):
     """Bit for bit, although the search draws from the generator the tail's noise is drawn from. A panel hides the
