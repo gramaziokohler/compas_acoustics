@@ -143,6 +143,17 @@ def test_each_source_is_traced_once_and_repeats_on_the_same_cores(monkeypatch):
     assert not np.array_equal(histograms()[1][1].energy, six[1][1].energy)
 
 
+@pytest.mark.parametrize("directions", [None, DIRECTIONS])
+def test_the_tracers_histograms_are_as_long_as_the_run(directions):
+    """Every ray thread holds a copy of them: at the tracer's default of 10 s a large map would fill the memory."""
+    g = RoomGeometry.from_scene(scene())
+    room, duration, unit = raytracing._traced_room(g, [source_to_pra(x) for x in scene().sources], MICS, FS, directions, 2, 0.4, 2000, 0.5, 1e-7, True, 3, None)
+    microphones = [(MICS[:, m], None if unit is None else unit[m]) for m in range(2)]
+    engine = raytracing._tracer(raytracing._job(room, g, 2, True, None, microphones, 3))
+    bins = [line.get_hist().shape[1] for m in engine.microphones for line in m.histograms]
+    assert max(bins) <= 2 * duration / raytracing._HIST_BIN
+
+
 @pytest.mark.parametrize("cores", [2, 3, 8, 64])
 def test_a_run_in_processes_is_the_run_that_does_it_all_itself(monkeypatch, given, cores):
     # before the first run: the rays follow the cores

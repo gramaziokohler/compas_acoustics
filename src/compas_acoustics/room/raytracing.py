@@ -306,8 +306,9 @@ def _tracer(job: dict):
     by its ``directions``, or is omnidirectional for None.
     """
     room = _room(job)
-    room.add_microphone_array(pra.MicrophoneArray(job["mics"], job["room"]["fs"]))
+    # before the microphones: their histograms take the length set here, else 10 s, and every ray thread has a copy
     room.set_ray_tracing(**job["tracer"])
+    room.add_microphone_array(pra.MicrophoneArray(job["mics"], job["room"]["fs"]))
     engine = room.room_engine
     for position, _ in job["microphones"][room.mic_array.M :]:
         engine.add_mic(position)

@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 * Changed the requirement to `pyroomacoustics >=0.11, <0.12`. Simulations run several times faster. Results change: a random share of the rays now scatters, where every reflection used to bend towards the surface's normal. In rooms whose surfaces absorb very unevenly, reverberation times can get much longer or much shorter.
-* Raised the minimum Python version to 3.10, which pyroomacoustics 0.11 needs. The Grasshopper plugin is not affected.
+* Raised the minimum Python version to 3.10, which pyroomacoustics 0.11 needs. The Grasshopper plugin is not affected. Python scripts in Rhino 8's script editor, which runs Python 3.9, keep the last version that supports it.
 * Ray tracing uses every core but two, or but one on machines with fewer than eight cores. A seed repeats a result on the same machine; machines with different numbers of cores, and earlier versions, give different results. Cancelling a run now waits for the source being traced.
 * Simulations with many rays find the length of the response with a short trace first, instead of tracing in full twice.
 * Simulations leave two cores free while they search image sources in processes and render, or one on machines with fewer than eight cores.
