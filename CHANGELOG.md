@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Raised the minimum Python version to 3.10, which pyroomacoustics 0.11 needs. The Grasshopper plugin is not affected.
 * Ray tracing uses every core but two, or but one on machines with fewer than eight cores. A seed repeats a result on the same machine; machines with different numbers of cores, and earlier versions, give different results. Cancelling a run now waits for the source being traced.
 * Simulations with many rays find the length of the response with a short trace first, instead of tracing in full twice.
+* Simulations leave two cores free while they search image sources in processes and render, or one on machines with fewer than eight cores.
 * Simulations refuse a room that does not close. They used to warn and could hang.
 * The Grasshopper Simulate components refuse a scene whose room is open, and say where.
 * The Scene preview in Grasshopper is on by default.

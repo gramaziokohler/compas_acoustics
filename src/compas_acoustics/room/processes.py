@@ -66,10 +66,10 @@ def _physical_memory() -> int:
 class Pool:
     """The processes of one simulation, to be closed after it, as a ``with`` block does.
 
-    They start with the first tasks they are given, a process per task up to one fewer than the cores and to as many
-    as fit in half the machine's memory, which takes seconds, and then take the tasks of every later job. They do not
-    outlive the pool, nor this process, however it ends; a cancelled job stops them. Once they failed, with a warning,
-    or where they cannot start, the pool gives no work.
+    They start with the first tasks they are given, a process per task up to one fewer than the usable cores, which
+    leaves one to this process, and to as many as fit in half the machine's memory. The start takes seconds; they then
+    take the tasks of every later job. They do not outlive the pool, nor this process, however it ends; a cancelled job
+    stops them. Once they failed, with a warning, or where they cannot start, the pool gives no work.
     """
 
     def __init__(self):
@@ -96,7 +96,7 @@ class Pool:
             return None
         try:
             if self._supervisor is None:
-                processes = min(len(tasks), (os.cpu_count() or 1) - 1, int(_physical_memory() // 2 // _PROCESS_MEMORY))
+                processes = min(len(tasks), max(1, usable_cores() - 1), int(_physical_memory() // 2 // _PROCESS_MEMORY))
                 if processes < 1:
                     return None
                 self._start(processes)

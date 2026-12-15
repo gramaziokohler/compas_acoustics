@@ -80,7 +80,7 @@ more slowly. The rest of that simulation runs without extra processes.
 
 **Symptom:** memory use is high while Binaural or Ambisonics renders.
 
-**Cause:** they render several source-receiver pairs at once, as many as are estimated to fit in half of the
+**Cause:** they render a few source-receiver pairs at once, as long as these are estimated to fit in half of the
 computer's memory. One pair always runs, even if it needs more.
 
 **Fix:** none is needed; the number of pairs follows the computer's memory.

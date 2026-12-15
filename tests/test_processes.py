@@ -282,6 +282,23 @@ def test_the_processes_fit_in_half_the_machines_memory(monkeypatch, in_processes
     assert counts == started
 
 
+def test_the_pool_leaves_the_usable_cores_one_for_this_process(monkeypatch, tmp_path):
+    """Of 16 cores 14 are used: 13 by processes, the other by the search here beside them."""
+
+    def start(pool, n):
+        started.append(n)
+        pool._folder = str(tmp_path / "pool")
+        (tmp_path / "pool").mkdir()
+
+    started = []
+    monkeypatch.setattr(processes.os, "cpu_count", lambda: 16)
+    monkeypatch.setattr(processes, "_physical_memory", lambda: 64 * 2**30)
+    monkeypatch.setattr(processes.Pool, "_start", start)
+    with processes.Pool() as pool:
+        assert pool.work({}, [("search", s) for s in range(20)]) is not None
+    assert started == [13]
+
+
 def test_the_machines_memory_is_read():
     assert processes._physical_memory() >= 2**30
 

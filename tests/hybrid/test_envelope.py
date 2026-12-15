@@ -59,6 +59,24 @@ def test_the_band_split_is_pyfar_reconstructing_bank():
     np.testing.assert_allclose(octave_band_split(x[:, 0], FS), expected[:, :, 0], rtol=0, atol=1e-12 * np.max(np.abs(expected)))
 
 
+def test_the_filters_give_the_same_on_any_number_of_threads():
+    """The band split to rounding, the smoothing bit for bit."""
+    from compas_acoustics.hybrid.envelope import FILTER_THREADS
+
+    x = np.random.default_rng(3).standard_normal((9600, 96))
+    window = np.hanning(4802)[1:-1]
+    found = []
+    for threads in (1, 3):
+        token = FILTER_THREADS.set(threads)
+        try:
+            found.append((octave_band_split(x, FS), _smoothed_over_time(x, window)))
+        finally:
+            FILTER_THREADS.reset(token)
+    (bands, smoothed), (other_bands, other_smoothed) = found
+    np.testing.assert_allclose(other_bands, bands, rtol=0, atol=1e-12 * np.max(np.abs(bands)))
+    np.testing.assert_array_equal(other_smoothed, smoothed)
+
+
 # ---------------------------------------------------------------- the gains --
 def test_a_louder_reference_leaves_the_late_field_alone():
     early, late = parts()
