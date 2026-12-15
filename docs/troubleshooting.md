@@ -91,8 +91,8 @@ computer's memory. One pair always runs, even if it needs more.
 
 **Symptom:** `ca.Binaural` or `ca.Ambisonics` raises `ImportError: ... needs Python >= 3.11`.
 
-**Cause:** they need Python 3.11 or newer (pyFDN, spharpy and multislope); on 3.9 and 3.10, Rhino 8's Python among
-them, `compas_acoustics` leaves them out.
+**Cause:** they need Python 3.11 or newer (pyFDN, spharpy and multislope); on 3.10
+`compas_acoustics` leaves them out.
 
 **Fix:** use an environment with Python 3.11 or newer. In Grasshopper the Simulate Binaural and Simulate Ambisonics
 components work anyway: they run in the worker, which has Python 3.12.

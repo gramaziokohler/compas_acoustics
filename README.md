@@ -16,7 +16,7 @@ compas_acoustics simulates, analyses and auralises the acoustics of rooms modell
 
 The [installation guide](https://gramaziokohler.github.io/compas_acoustics/latest/installation.html) has the details.
 
-**Python** (3.9 or newer; the `Binaural` and `Ambisonics` methods need 3.11 or newer):
+**Python** (3.10 or newer; the `Binaural` and `Ambisonics` methods need 3.11 or newer):
 
 ```bash
 pip install compas_acoustics

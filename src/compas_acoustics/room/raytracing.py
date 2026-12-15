@@ -1,5 +1,5 @@
 # _pair_responses, the rays of _job, the microphones of _tracer and _traced_part are adapted from pyroomacoustics
-# 0.10.1, Room.compute_rir and Room.ray_tracing (pyroomacoustics/room.py), which carries this notice:
+# 0.11.0, Room.compute_rir and Room.ray_tracing (pyroomacoustics/room.py), which carries this notice:
 #
 # Copyright (C) 2019  Robin Scheibler, Ivan Dokmanic, Sidney Barthe, Cyril Cadoux
 #
@@ -26,9 +26,9 @@
 The backend of :class:`~compas_acoustics.simulation_methods.Mono` and of the hybrid methods' reference runs and
 directional histograms. With ray tracing, specular reflections up to ``max_order`` come from the image sources and the
 rest from pyroomacoustics' stochastic ray tracer, which also carries the scattered energy of every reflection. The
-tracer logs a ray's specular arrivals from its ``max_order``-th reflection on, so order ``max_order`` is in both the
-image sources and the rays. Responses are on the package scale: spreading ``1 / (4 pi r)``, the direct sound on its
-geometric sample (pyroomacoustics spreads as ``1 / r`` and delays by half its fractional-delay kernel).
+tracer logs a ray's specular arrivals past its ``max_order``-th reflection, so no specular order is in both.
+Responses are on the package scale: spreading ``1 / (4 pi r)``, the direct sound on its geometric sample
+(pyroomacoustics spreads as ``1 / r`` and delays by half its fractional-delay kernel).
 """
 
 from __future__ import annotations
@@ -137,8 +137,7 @@ def _on_package_scale(rir, latency: int, n_samples: int) -> np.ndarray:
 
 def _pair_responses(room) -> List[List[np.ndarray]]:
     """The room's responses ``[mic][source]`` as pyroomacoustics composes them, except that a pair without a visible
-    image has no image part (the room's own call fails on it, or renders the blocked direct sound when the source is
-    hidden from every microphone)."""
+    image has no image part (silence, in the room's own call)."""
     if room.simulator_state["ism_needed"] and not room.simulator_state["ism_done"]:
         room.image_source_model()
     if room.simulator_state["rt_needed"] and not room.simulator_state["rt_done"]:
@@ -236,8 +235,8 @@ def ray_traced_run(
     """Monaural responses of every source at every microphone from one image source search and one ray trace.
 
     ``sources`` are ``pra.SoundSource``; ``mic_positions`` is ``(3, M)``. ``max_order`` is the last image source
-    order; the rays hold it too (module docstring). ``duration`` None: :func:`default_duration`. ``n_rays`` None:
-    :func:`default_rays`. ``seed`` None: unseeded. ``air`` sets the speed of sound and
+    order; the rays hold the specular orders after it (module docstring). ``duration`` None: :func:`default_duration`.
+    ``n_rays`` None: :func:`default_rays`. ``seed`` None: unseeded. ``air`` sets the speed of sound and
     the air absorption. ``directions``, one ``(n, 3)`` array of unit vectors in room coordinates per microphone, also
     returns the detected rays' energy by the direction nearest their last leg (``histograms``); the responses are
     unchanged. ``searched``, the room of an earlier run that differed in ``duration`` alone, lends its image source
@@ -500,7 +499,7 @@ class DirectionalHistogram:
     ``energy`` is ``(n_directions, n_bands, n_bins)``: the package-scale energy arriving within each bin of
     ``bin_size`` seconds from emission, from the one of ``directions`` (unit vectors in room coordinates) nearest
     its last leg, in each band of ``bands``. Summed over the directions it is the omnidirectional histogram;
-    over the bins, the energy the rays log: their specular arrivals from the run's image source order on and the
+    over the bins, the energy the rays log: their specular arrivals past the run's image source order and the
     scattered energy of every reflection.
     """
 
@@ -545,8 +544,8 @@ def directional_histograms(
     The detection sphere divided into directivity groups (Lentz et al. 2007, Sec. 2.4; Schroeder 2011, Sec. 5.3.4):
     every detected ray is binned by the direction nearest its last leg. ``directions`` holds one ``(n, 3)`` array of
     unit vectors in room coordinates per microphone; the other arguments and the rays are those of
-    :func:`ray_traced_run`, so order ``max_order`` is in the bins and in the image sources. Air absorption is applied
-    per band over each bin's travel distance.
+    :func:`ray_traced_run`, so the bins hold the specular orders after ``max_order``. Air absorption is applied per
+    band over each bin's travel distance.
     """
     # from the seed to the last ray
     with pra_state():

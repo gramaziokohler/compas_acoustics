@@ -69,9 +69,9 @@ def test_the_lines_sum_to_pyroomacoustics_own_histogram():
 
 
 def test_energy_is_binned_by_the_direction_it_arrives_from():
-    """With image source order 0 the direct sound is logged by the rays: in the line facing the source."""
+    """Without image sources the direct sound is logged by the rays: in the line facing the source."""
     directions = grid()
-    ((hist,),) = histograms(geometry(), directions, max_order=0)
+    ((hist,),) = histograms(geometry(), directions, max_order=-1)
     first = int(np.flatnonzero(hist.energy.sum(axis=(0, 1)))[0])
     towards_source = np.argmax(directions @ ((SOURCE - RECEIVER) / np.linalg.norm(SOURCE - RECEIVER)))
     assert np.argmax(hist.energy[:, :, first].sum(axis=1)) == towards_source

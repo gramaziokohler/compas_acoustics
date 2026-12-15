@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Changed the requirement to `pyroomacoustics >=0.11, <0.12`. Simulations run several times faster. Results change: reverberation times get longer in flat rooms with scattering surfaces, where they were too short.
+* Raised the minimum Python version to 3.10, which pyroomacoustics 0.11 needs. The Grasshopper plugin is not affected.
 * Simulations refuse a room that does not close. They used to warn and could hang.
 * The Grasshopper Simulate components refuse a scene whose room is open, and say where.
 * The Scene preview in Grasshopper is on by default.

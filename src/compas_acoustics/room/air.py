@@ -38,7 +38,7 @@ class AirConditions:
         """Speed of sound in m/s, after Cramer (1993)."""
         try:
             from pyfar.constants import speed_of_sound_cramer
-        except ImportError:  # pyfar < 0.8, on Python 3.9
+        except ImportError:  # pyfar < 0.8, on Python 3.10
             from compas_acoustics.room._pyfar_constants import speed_of_sound_cramer
 
         return float(speed_of_sound_cramer(self.temperature, self.humidity / 100.0, atmospheric_pressure=self.pressure))

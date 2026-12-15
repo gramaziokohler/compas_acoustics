@@ -1,7 +1,7 @@
 """Cramer's speed of sound and ISO 9613-1 air attenuation, copied from pyfar 0.8.1 (``pyfar.constants``), with
 three of its reference constants defined here and the text in ASCII.
 
-``pyfar.constants`` needs pyfar >= 0.8, which needs Python >= 3.11; Rhino 8 runs Python 3.9. The two
+``pyfar.constants`` needs pyfar >= 0.8, which needs Python >= 3.11; this package runs on 3.10 too. The two
 functions are used only there, when ``pyfar.constants`` cannot be imported. They return pyfar objects,
 which pyfar 0.7.5 has. ``tests/test_air.py`` compares them with pyfar's wherever both exist.
 

@@ -1,7 +1,7 @@
 """The sound pressure level of a scene's sources over many points.
 
 Per point, the energy per octave band and time bin of the direct sound and the specular part of the image sources
-up to ``image_source_order``, and of the rays: the specular part from that order on and the scattered part of
+up to ``image_source_order``, and of the rays: the specular part past that order and the scattered part of
 every order. The bins are the ray tracer's, 4 ms in whole samples. Each source is weighted by its level at 1 m
 (:attr:`compas_acoustics.Source.spl`). No impulse response is synthesised.
 """
@@ -121,7 +121,7 @@ class EnergyMap(_PackageDtype, Data):
         n_rays : int, optional
             Per source; default :func:`map_rays`.
         image_source_order : int, default=1
-            Image sources up to this order, the rays from it on. At least 1: at 0 the rays log the direct path too.
+            Image sources up to this order, the rays past it. At least 1, the package's choice.
         duration : float, optional
             Seconds; default :func:`compas_acoustics.room.raytracing.default_duration`, as the Mono method: 1.5 times
             the longest Eyring reverberation time within 0.5 s and 12 s, 10 s for a scene that closes no volume.
@@ -215,7 +215,7 @@ def _level_weights(source) -> np.ndarray:
 
 
 def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorption, seed, bands) -> np.ndarray:
-    """The rays' energy from ``order`` on at every microphone, weighted by each source's level, (m, b, bins), and the
+    """The rays' energy past ``order`` at every microphone, weighted by each source's level, (m, b, bins), and the
     tracer's bin size in seconds."""
     from compas_acoustics.room.pra import source_to_pra
     from compas_acoustics.room.raytracing import directional_histograms

@@ -36,13 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-latest (26.04) has no Python 3.9 in actions/setup-python; 24.04 has
         os: [ubuntu-24.04, macos-latest, windows-latest]
-        # 3.9 is the Python of Rhino 8
-        python: ["3.9", "3.10", "3.11", "3.12"]
-        exclude:
-          - os: macos-latest
-            python: "3.9"
+        python: ["3.10", "3.11", "3.12"]
     env:
       # the tests in parallel on the runner's cores (pytest-xdist, from requirements-dev.txt); the slow ones run once, in the slow job
       PYTEST_ADDOPTS: '-n auto -m "not slow"'
@@ -51,7 +46,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           management-tool: uv
-          # the lab extra (trimesh, embreex, mesh2scattering) is for Python >= 3.11; on 3.9 and 3.10 it adds nothing
+          # the lab extra (trimesh, embreex, mesh2scattering) is for Python >= 3.11; on 3.10 it adds nothing
           extras: dev,lab
           invoke-tasks: lint test format
 
