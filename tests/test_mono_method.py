@@ -286,6 +286,9 @@ HARD = AcousticMaterial("hard", 0.02, 0.1)
 SOFT = AcousticMaterial("soft", 0.9, 0.1)
 # hard walls between an absorbing floor and ceiling: the horizontal decay outlasts Eyring's prediction
 OUTRUNS_EYRING = {"floor": SOFT, "ceiling": SOFT, "left_wall": HARD, "right_wall": HARD, "front_wall": HARD, "back_wall": HARD}
+# enough for its decay to outlast the default length whatever the seed and the number of cores: at 2000 one seed in ten
+# does not
+ENOUGH_RAYS = 20_000
 IN_THE_CORNER = Receiver("rec", 6.0, 1.0, 1.5)
 
 
@@ -314,7 +317,7 @@ def test_a_default_duration_lengthens_until_the_response_holds_its_decay():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         warnings.filterwarnings("ignore", category=DiffuseFieldWarning)
-        (ir,) = scene.simulate(Mono(n_rays=2000, seed=1)).values()
+        (ir,) = scene.simulate(Mono(n_rays=ENOUGH_RAYS, seed=1)).values()
     length = ir.ir.shape[0] / FS
     assert length > default_duration(RoomGeometry.from_scene(scene), air_absorption=True)
     assert length >= 2.0 / 3.0 * np.nanmax(np.asarray(Analyser(ir).reverberation_times()["T30"], dtype=float))
@@ -329,7 +332,7 @@ def test_a_lengthened_run_searches_once_and_is_the_run_at_its_length(monkeypatch
     monkeypatch.setattr(pra.Room, "image_source_model", lambda room: searches.append(room) or search(room))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DiffuseFieldWarning)
-        (ir,) = simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(n_rays=2000, seed=1, normalize=False)).values()
+        (ir,) = simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(n_rays=ENOUGH_RAYS, seed=1, normalize=False)).values()
     assert len(runs) > 1
     assert len(searches) == 1
     args, kwargs = runs[-1]
@@ -405,7 +408,7 @@ def test_a_run_is_the_run_alone_whatever_another_thread_does_meanwhile(monkeypat
 def test_a_given_duration_is_kept_and_warns_when_it_cuts_the_decay():
     scene = simulator(IN_THE_CORNER, OUTRUNS_EYRING)
     with pytest.warns(UserWarning, match="less than 2/3 of their reverberation time"):
-        (ir,) = scene.simulate(Mono(n_rays=2000, seed=1, duration=0.5)).values()
+        (ir,) = scene.simulate(Mono(n_rays=ENOUGH_RAYS, seed=1, duration=0.5)).values()
     assert ir.ir.shape[0] == round(0.5 * FS)
 
 

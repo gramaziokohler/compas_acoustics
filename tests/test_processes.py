@@ -1,5 +1,5 @@
-"""The image source searches and the parts of the ray trace in processes of their own: bit for bit the run that does it
-all itself, on any number of cores, and no process left behind."""
+"""The image source searches in processes of their own: bit for bit the run that does it all itself, and no process left
+behind; and the ray trace on the cores that are not kept free."""
 
 import subprocess
 import sys
@@ -79,8 +79,14 @@ def assert_same(found, expected):
 
 @pytest.fixture
 def in_processes(monkeypatch):
-    """What is left after the first part goes to processes however short it is."""
+    """What is left after the first search goes to processes however short it is."""
     monkeypatch.setattr(raytracing, "_PROCESS_SECONDS", -1.0)
+
+
+@pytest.fixture
+def none_left_here(monkeypatch):
+    """The search here takes no source from the processes, however fast it is."""
+    monkeypatch.setattr(processes._Work, "claim", lambda work, index: False)
 
 
 @pytest.fixture
@@ -116,69 +122,74 @@ def test_a_short_run_starts_no_process(monkeypatch, given):
     assert given == []
 
 
+@pytest.mark.parametrize("cores, usable", [(None, 1), (1, 1), (2, 1), (4, 3), (7, 6), (8, 6), (14, 12), (64, 62)])
+def test_two_cores_stay_free_or_one_on_a_small_machine(monkeypatch, cores, usable):
+    monkeypatch.setattr(processes.os, "cpu_count", lambda: cores)
+    assert processes.usable_cores() == usable
+
+
+def test_each_source_is_traced_once_and_repeats_on_the_same_cores(monkeypatch):
+    assert not hasattr(raytracing, "PARTS")
+    traced, real = [], raytracing._traced
+    monkeypatch.setattr(raytracing, "_traced", lambda engine, trace, source: traced.append(source) or real(engine, trace, source))
+    monkeypatch.setattr(raytracing, "usable_cores", lambda: 6)
+    six = histograms()
+    assert traced == [0, 1, 2]
+    for a, b in zip(histograms(), six):
+        for x, y in zip(a, b):
+            assert np.array_equal(x.energy, y.energy)
+    # the rays do run on that many threads: another count draws other random numbers
+    monkeypatch.setattr(raytracing, "usable_cores", lambda: 1)
+    assert not np.array_equal(histograms()[1][1].energy, six[1][1].energy)
+
+
 @pytest.mark.parametrize("cores", [2, 3, 8, 64])
 def test_a_run_in_processes_is_the_run_that_does_it_all_itself(monkeypatch, given, cores):
-    """So a seed gives the same responses on every machine."""
+    # before the first run: the rays follow the cores
+    monkeypatch.setattr(processes.os, "cpu_count", lambda: cores)
     alone, alone_histograms = run(), histograms()
     monkeypatch.setattr(raytracing, "_PROCESS_SECONDS", -1.0)
-    monkeypatch.setattr(processes.os, "cpu_count", lambda: cores)
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         assert_same(run(), alone)
         for found, expected in zip(histograms(), alone_histograms):
             for a, b in zip(found, expected):
                 assert np.array_equal(a.energy, b.energy)
-    parts = [("part", s, k) for s in range(3) for k in range(raytracing.PARTS)][1:]
-    assert given == [parts + [("search", 2), ("search", 1), ("search", 0)], parts]
-
-
-def test_a_part_draws_from_its_own_seed_alone(monkeypatch):
-    """Parts traced in another order, as processes trace them, sum to the same histograms."""
-    alone = run()
-    real = raytracing._traced_part
-
-    def after_another(engine, trace, source, part):
-        # another source's last part traced before, its result dropped: the generator is then left elsewhere
-        real(engine, trace, 2, raytracing.PARTS - 1)
-        return real(engine, trace, source, part)
-
-    monkeypatch.setattr(raytracing, "_traced_part", after_another)
-    assert_same(run(), alone)
+    assert given == [[("search", 2), ("search", 1)]]
 
 
 @pytest.mark.parametrize("order", [0, 2])
 @pytest.mark.parametrize("here", [False, True])
 def test_a_source_is_searched_here_or_in_a_process_alike(monkeypatch, in_processes, order, here):
     """The search here takes the sources from the first on until a process has taken the rest."""
+    if here:
+        # one process, which the search here outruns
+        monkeypatch.setattr(processes.os, "cpu_count", lambda: 2)
     alone = run(order)
     assert bool(alone.room.visibility[0].any()) == (order > 0)
     searched, search = [], raytracing.search_source
     monkeypatch.setattr(raytracing, "search_source", lambda room, index: searched.append(index) or search(room, index))
     if not here:
         monkeypatch.setattr(processes._Work, "claim", lambda work, index: False)
-    else:
-        # one process, which has the parts to trace first
-        monkeypatch.setattr(processes.os, "cpu_count", lambda: 2)
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         assert_same(run(order), alone)
-    assert searched == ([0, 1, 2] if here else [])
+    assert searched[0] == 0 and (here or searched == [0])
 
 
 def test_a_short_trace_with_a_long_search_searches_the_first_source_here_and_the_rest_in_processes(monkeypatch, given):
     alone = run()
-    # the first part takes no time and the first search 100 s
-    clock = iter([0.0, 0.0, 0.0, 100.0])
+    # the first search takes 100 s
+    clock = iter([0.0, 100.0])
     monkeypatch.setattr(raytracing, "time", SimpleNamespace(perf_counter=lambda: next(clock)))
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         assert_same(run(), alone)
-    (tasks,) = given
-    assert tasks[-2:] == [("search", 2), ("search", 1)] and len(tasks) == 3 * raytracing.PARTS - 1 + 2
+    assert given == [[("search", 2), ("search", 1)]]
 
 
-def test_the_processes_of_a_run_trace_the_longer_run_after_it(monkeypatch, given):
-    """As Mono's do when it lengthens a response: they start once, and the second run gives them every part."""
+def test_a_longer_run_takes_the_search_and_gives_the_processes_nothing(monkeypatch, given):
+    """As when Mono lengthens a response: the processes start once, for the searches of the first run."""
     alone = run(duration=0.6)
     monkeypatch.setattr(raytracing, "_PROCESS_SECONDS", -1.0)
     started, start = [], processes.Pool._start
@@ -189,7 +200,7 @@ def test_the_processes_of_a_run_trace_the_longer_run_after_it(monkeypatch, given
         assert pool.started
         assert_same(run(duration=0.6, searched=shorter.room, pool=pool), alone)
     assert len(started) == 1
-    assert [len(tasks) for tasks in given] == [3 * raytracing.PARTS - 1 + 3, 3 * raytracing.PARTS]
+    assert given == [[("search", 2), ("search", 1)]]
 
 
 def test_a_closed_pool_stops_its_processes_and_removes_their_files(monkeypatch, tmp_path, in_processes):
@@ -200,7 +211,7 @@ def test_a_closed_pool_stops_its_processes_and_removes_their_files(monkeypatch, 
         supervisor = pool._supervisor
     assert supervisor.poll() is not None
     assert list(tmp_path.iterdir()) == [] and not pool.started
-    assert pool.work({}, [("part", 0, 0)]) is None
+    assert pool.work({}, [("search", 0)]) is None
 
 
 def test_mono_gives_its_runs_one_pool(monkeypatch):
@@ -220,7 +231,7 @@ def test_mono_gives_its_runs_one_pool(monkeypatch):
     assert isinstance(pool, processes.Pool) and pool._supervisor is None and not pool.started
 
 
-def test_a_run_whose_processes_fail_runs_here_and_warns(monkeypatch, in_processes):
+def test_a_run_whose_processes_fail_runs_here_and_warns(monkeypatch, in_processes, none_left_here):
     alone = run()
     monkeypatch.setattr(processes, "_WORK", "raise SystemExit('no such module')")
     with pytest.warns(UserWarning, match="no such module"), processes.Pool() as pool:
@@ -230,7 +241,7 @@ def test_a_run_whose_processes_fail_runs_here_and_warns(monkeypatch, in_processe
         assert_same(run(pool=pool), alone)
 
 
-def test_a_process_with_another_copy_of_the_package_is_not_used(monkeypatch, in_processes):
+def test_a_process_with_another_copy_of_the_package_is_not_used(monkeypatch, in_processes, none_left_here):
     alone = run()
     monkeypatch.setattr(processes, "__file__", processes.__file__ + ".other")
     with pytest.warns(UserWarning, match="another copy"):
@@ -252,17 +263,18 @@ def test_a_program_that_embeds_python_runs_it_all_itself(monkeypatch, tmp_path, 
 
 
 def test_one_core_runs_it_all_itself(monkeypatch, in_processes):
-    alone = run()
     monkeypatch.setattr(processes.os, "cpu_count", lambda: 1)
+    alone = run()
     monkeypatch.setattr(processes.subprocess, "Popen", lambda *args, **kwargs: pytest.fail("process started"))
     assert_same(run(), alone)
 
 
-@pytest.mark.parametrize("memory, started", [(64 * 2**30, [15]), (2 * 2**30, [5]), (2**28, [])])
+@pytest.mark.parametrize("memory, started", [(64 * 2**30, [2]), (500 * 2**20, [1]), (2**28, [])])
 def test_the_processes_fit_in_half_the_machines_memory(monkeypatch, in_processes, memory, started):
-    """With 16 cores and 200 MB each; where not one fits, the run does it all itself."""
-    alone = run()
+    """With 16 cores, two searches left and 200 MB each; where not one fits, the run does it all itself."""
     monkeypatch.setattr(processes.os, "cpu_count", lambda: 16)
+    monkeypatch.setattr(processes, "_physical_memory", lambda: 0)
+    alone = run()
     monkeypatch.setattr(processes, "_physical_memory", lambda: memory)
     counts, start = [], processes.Pool._start
     monkeypatch.setattr(processes.Pool, "_start", lambda pool, n: counts.append(n) or start(pool, n))
@@ -274,32 +286,32 @@ def test_the_machines_memory_is_read():
     assert processes._physical_memory() >= 2**30
 
 
-@pytest.mark.parametrize("cancelled_in, searches", [(1, 0), (2, 3)])
-def test_a_cancelled_run_starts_no_part_and_no_search_here(monkeypatch, cancelled_in, searches):
-    """Without processes: cancelled in the first part, it does not search; in the second, it does not trace a third."""
+@pytest.mark.parametrize("cancelled_in", [1, 2, 3])
+def test_a_cancelled_run_starts_no_trace_and_no_search_here(monkeypatch, cancelled_in):
+    """Cancelled while it traces a source, it traces no further one, and searches none."""
     import pyroomacoustics as pra
 
-    def traced(*part):
-        traces.append(part)
+    def traced(engine, trace, source):
+        traces.append(source)
         if len(traces) == cancelled_in:
             jobs.cancel("cancelled")
-        return trace(*part)
+        return real(engine, trace, source)
 
     searched, traces = [], []
-    search, trace = pra.Room.image_source_model, raytracing._traced_part
+    search, real = pra.Room.image_source_model, raytracing._traced
     monkeypatch.setattr(pra.Room, "image_source_model", lambda room: searched.append(room) or search(room))
-    monkeypatch.setattr(raytracing, "_traced_part", traced)
+    monkeypatch.setattr(raytracing, "_traced", traced)
     jobs.start("cancelled")
     try:
         with pytest.raises(jobs.Cancelled):
             run()
     finally:
         jobs.finish("cancelled")
-    assert (len(traces), len(searched)) == (cancelled_in, searches)
+    assert traces == list(range(cancelled_in)) and searched == []
 
 
 @pytest.mark.parametrize("order", [0, 2])
-def test_a_cancelled_run_stops_its_processes_and_removes_their_files(monkeypatch, tmp_path, in_processes, order):
+def test_a_cancelled_run_stops_its_processes_and_removes_their_files(monkeypatch, tmp_path, in_processes, none_left_here, order):
     monkeypatch.setattr(processes, "_WORK", STAYS)
     monkeypatch.setattr(processes.tempfile, "tempdir", str(tmp_path))
 
@@ -335,7 +347,7 @@ def test_the_processes_stop_when_the_process_that_started_them_dies(tmp_path):
             os.mkdir(tempfile.tempdir)
             processes._WORK = {STAYS!r}
             pool = processes.Pool()
-            assert pool.work({{}}, [("part", 0, 0)]) is not None
+            assert pool.work({{}}, [("search", 0)]) is not None
             while not [file for file in pathlib.Path(tempfile.tempdir).glob("pid*") if not file.suffix]:
                 time.sleep(0.02)
             os._exit(7)
@@ -362,8 +374,9 @@ def test_a_script_without_a_main_guard_runs_once(tmp_path):
             s = ca.Scene("s")
             s.add_acoustic_objects(ca.AcousticObjectsLibrary.shoebox_room(7, 5, 3, materials=ca.AcousticMaterial("w", 0.2, 0.1)))
             mic = np.array([[5.0], [3.0], [1.5]])
-            source = [pra.SoundSource([1.5, 1.5, 1.6])]
-            raytracing.ray_traced_run(RoomGeometry.from_scene(s), source, mic, 48000, max_order=1, duration=0.2, n_rays=500, seed=1)
+            # two sources: one search is left for a process
+            sources = [pra.SoundSource([1.5, 1.5, 1.6]), pra.SoundSource([2.5, 3.5, 1.6])]
+            raytracing.ray_traced_run(RoomGeometry.from_scene(s), sources, mic, 48000, max_order=1, duration=0.2, n_rays=500, seed=1)
             print("done")
             """
         )

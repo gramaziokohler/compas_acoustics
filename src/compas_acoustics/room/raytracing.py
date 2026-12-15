@@ -1,4 +1,4 @@
-# _pair_responses, the rays of _job, the microphones of _tracer and _traced_part are adapted from pyroomacoustics
+# _pair_responses, the rays of _job, the microphones of _tracer and _traced are adapted from pyroomacoustics
 # 0.11.0, Room.compute_rir and Room.ray_tracing (pyroomacoustics/room.py), which carries this notice:
 #
 # Copyright (C) 2019  Robin Scheibler, Ivan Dokmanic, Sidney Barthe, Cyril Cadoux
@@ -33,7 +33,6 @@ Responses are on the package scale: spreading ``1 / (4 pi r)``, the direct sound
 
 from __future__ import annotations
 
-import math
 import time
 import warnings
 from contextlib import nullcontext
@@ -54,6 +53,7 @@ from .geometry import SYNTHESIS_BANDS
 from .geometry import RoomGeometry
 from .geometry import pra_state
 from .processes import Pool
+from .processes import usable_cores
 from .search import search_source
 from .search import searched_sources
 from .search import take_search
@@ -61,7 +61,6 @@ from .search import take_search
 __all__ = [
     "MIN_RAYS",
     "MAX_DURATION",
-    "PARTS",
     "DURATION_RT_FACTOR",
     "DirectionalHistogram",
     "RayTracedRun",
@@ -84,12 +83,8 @@ DURATION_RT_FACTOR = 1.5
 MAX_DURATION = 12.0
 # pyroomacoustics' default histogram bin
 _HIST_BIN = 0.004
-# Every source's rays are traced in this many interleaved parts, each from a tracer seed of its own (the package's
-# choice): a count that does not depend on the machine, so that a seed gives the same responses on every one, while the
-# parts can be traced in processes at once
-PARTS = 8
-# What is left of the parts and of the image source searches is given to processes when it would take longer than this
-# here, in seconds (the package's choice: starting the processes takes 2 to 5 s)
+# The image source searches left after the first are given to processes when they would take longer than this here, in
+# seconds (the package's choice: starting the processes takes 2 to 5 s)
 _PROCESS_SECONDS = 10.0
 
 
@@ -242,9 +237,10 @@ def ray_traced_run(
     unchanged. ``searched``, the room of an earlier run that differed in ``duration`` alone, lends its image source
     search, which does not depend on the duration: the run is bit for bit the one that searches.
 
-    The rays are traced in parts, and the parts and the searches run in processes where they would take long here,
-    with the same result (:func:`_searched_and_traced`): those of ``pool``, which the runs of one simulation share,
-    or of a pool of this run alone.
+    The rays run on every core but the ones kept free (:func:`~compas_acoustics.room.processes.usable_cores`), and the
+    searches in processes where they would take long here, with the same result (:func:`_searched_and_traced`): those
+    of ``pool``, which the runs of one simulation share, or of a pool of this run alone. A seed repeats a run bit for
+    bit on the same number of cores; on another number the rays draw other random numbers, as with another seed.
     """
     # from the seed to the last draw of the tail's noise
     with pra_state():
@@ -303,8 +299,8 @@ def _room(job: dict):
 
 
 def _tracer(job: dict):
-    """The engine that traces the parts of ``job`` (:func:`_job`): that of a room of its own, built as the run's, which
-    keeps to the image source search, so that parts are traced before a search and beside it.
+    """The engine that traces the rays of ``job`` (:func:`_job`): that of a room of its own, built as the run's, which
+    keeps to the image source search.
 
     It has one microphone per ``(position, directions)`` of the job's ``microphones``, which sorts the rays it detects
     by its ``directions``, or is omnidirectional for None.
@@ -325,29 +321,24 @@ def _tracer(job: dict):
     return engine
 
 
-def _task(job: dict, task: tuple, kept: dict):
+def _task(job: dict, task: tuple):
     """What a process of a :class:`~compas_acoustics.room.processes.Pool` does for one task of ``job``.
 
     ``("search", source)``: the image sources of that source, found in a room with it alone
-    (:func:`~compas_acoustics.room.search.searched_sources`). ``("part", source, part)``: the histograms of that part
-    of the source's rays (:func:`_traced_part`), traced by an engine ``kept`` for the tasks of the job.
+    (:func:`~compas_acoustics.room.search.searched_sources`).
     """
-    if task[0] == "search":
-        room = _room(job)
-        room.add_soundsource(pra.SoundSource(job["trace"]["positions"][task[1]]))
-        room.add_microphone_array(pra.MicrophoneArray(job["mics"], job["room"]["fs"]))
-        room.image_source_model()
-        return searched_sources(room)[0]
-    if "tracer" not in kept:
-        kept["tracer"] = _tracer(job)
-    return _traced_part(kept["tracer"], job["trace"], task[1], task[2])
+    _, source = task
+    room = _room(job)
+    room.add_soundsource(pra.SoundSource(job["trace"]["positions"][source]))
+    room.add_microphone_array(pra.MicrophoneArray(job["mics"], job["room"]["fs"]))
+    room.image_source_model()
+    return searched_sources(room)[0]
 
 
 def _job(room, geometry, max_order, air_absorption, air, microphones, seed) -> dict:
     """What it takes to search and trace as ``room`` does, in any process: the room, its microphones and tracer, and
     every source's position, rays (directions and energies, as pyroomacoustics' ``Room.ray_tracing`` casts them) and
-    the tracer seed of each of its parts, from ``seed``, the source and the part (from the operating system for
-    None), so that it does not depend on the machine."""
+    tracer seed, from ``seed`` and the source (from the operating system for None)."""
     n_rays = room.rt_args["n_rays"]
     rays = []
     for source in room.sources:
@@ -355,7 +346,7 @@ def _job(room, geometry, max_order, air_absorption, air, microphones, seed) -> d
             rays.append((pra.fibonacci_spherical_sampling(n_rays).T, np.ones((1, 1))))
         else:
             rays.append(source.directivity.sample_rays(n_rays))
-    seeds = [[int(np.random.SeedSequence(None if seed is None else [seed, s, k]).generate_state(1, np.uint64)[0]) for k in range(PARTS)] for s in range(len(room.sources))]
+    seeds = [int(np.random.SeedSequence(None if seed is None else [seed, s]).generate_state(1, np.uint64)[0]) for s in range(len(room.sources))]
     return {
         "geometry": geometry,
         "room": {"fs": room.fs, "max_order": max_order, "air_absorption": air_absorption, "air": air},
@@ -371,94 +362,68 @@ def _job(room, geometry, max_order, air_absorption, air, microphones, seed) -> d
     }
 
 
-def _traced_part(engine, trace, source: int, part: int) -> List[list]:
-    """The histograms ``[microphone][line]`` of every microphone of ``engine`` after part ``part`` of the rays of
-    source ``source`` of ``trace`` (:func:`_job`), its microphones reset after."""
-    directions, energies = trace["rays"][source]
-    n_rays = len(directions)
-    rays = slice(part, None, PARTS)
-    if len(directions[rays]):
-        from pyroomacoustics import libroom
+def _traced(engine, trace, source: int) -> List[list]:
+    """The histograms ``[microphone][line]`` of every microphone of ``engine`` after the rays of source ``source`` of
+    ``trace`` (:func:`_job`), its microphones reset after.
 
-        libroom.set_rng_seed(trace["seeds"][source][part])
-        # the engine shares the source's energy among the rays of a call: a part's rays carry their share of it
-        share = len(directions[rays]) / n_rays
-        engine.ray_tracing(directions[rays], np.broadcast_to(energies, (n_rays, trace["n_bands"]))[rays] * share, trace["positions"][source])
-    histograms = [[np.array(h.get_hist()) for h in engine.microphones[m].histograms] for m in range(len(engine.microphones))]
+    One call on pyroomacoustics' own threads: each draws from a generator that the seed and its number set, so the
+    result depends on their count. Not for several Python threads at once: they would share the seeded generator.
+    """
+    from pyroomacoustics import libroom
+
+    directions, energies = trace["rays"][source]
+    libroom.set_rng_seed(trace["seeds"][source])
+    engine.ray_tracing(directions, np.broadcast_to(energies, (len(directions), trace["n_bands"])), trace["positions"][source], usable_cores())
+    histograms = [[np.array(h.get_hist(), dtype=float) for h in engine.microphones[m].histograms] for m in range(len(engine.microphones))]
     engine.reset_mics()
     return histograms
 
 
-def _added(total, part):
-    """``total`` plus ``part``, both ``[microphone][line]`` of ``(bands, bins)`` histograms, each line as long as the
-    longer of the two (libroom lengthens a line that is hit later than its length)."""
-    if total is None:
-        return [[np.asarray(line, dtype=float) for line in lines] for lines in part]
-    for lines, added in zip(total, part):
-        for i, line in enumerate(added):
-            if line.shape[1] > lines[i].shape[1]:
-                lines[i] = np.pad(lines[i], ((0, 0), (0, line.shape[1] - lines[i].shape[1])))
-            lines[i][:, : line.shape[1]] += line
-    return total
-
-
-def _searched_and_traced(room, job: dict, search: bool, pool: Pool) -> List[List[list]]:
+def _searched_and_traced(room, job: dict, search: bool, pool: Optional[Pool] = None) -> List[List[list]]:
     """The histograms ``[source][microphone][line]`` of every microphone of ``job`` (:func:`_tracer`): every source's
-    rays traced in ``PARTS`` interleaved parts, each from its own tracer seed, and summed in their order. With
-    ``search`` the image sources of every source of ``room`` are searched too.
+    rays, traced here in turn (:func:`_traced`). With ``search``, which takes a ``pool``, the image sources of every
+    source of ``room`` are searched too.
 
-    The first part is traced here, and with a trace that short the first source searched: if the parts and searches
-    left would take more than ``_PROCESS_SECONDS`` here, the processes of ``pool`` take them
-    (:mod:`~compas_acoustics.room.processes`), while the sources are searched here, from the first on, until a process
-    has taken the rest. A pool that runs takes every part. No estimate is involved, the image source search having
-    none that holds. Wherever a part is traced or a source searched, the result is the same, bit for bit; where the
-    processes fail or cannot start, it all runs here. A cancelled job starts no part and no search here.
+    The first source is searched here: if the others would take more than ``_PROCESS_SECONDS`` here, the processes of
+    ``pool`` take them (:mod:`~compas_acoustics.room.processes`), from the last source back, while they are searched
+    here, from the second on, until a process has taken the rest. No estimate is involved, the image source search
+    having none that holds. Wherever a source is searched, the result is the same, bit for bit; where the processes
+    fail or cannot start, it all runs here. A cancelled job starts no trace and no search here.
     """
     from compas_acoustics.worker import jobs
 
     n_sources = len(room.sources)
     if n_sources == 0:
         return []
-    parts = [(s, k) for s in range(n_sources) for k in range(PARTS)]
-    to_search = list(range(n_sources)) if search else []
-    totals, found = [None] * n_sources, {}
-    tracer, traced, seconds = None, 0, math.inf
-    if not pool.started:
-        tracer = _tracer(job)
-        start = time.perf_counter()
-        totals[0] = _added(None, _traced_part(tracer, job["trace"], *parts[0]))
-        traced = 1
-        seconds = (time.perf_counter() - start) * (len(parts) - 1)
-        if to_search and seconds <= _PROCESS_SECONDS:
-            start = time.perf_counter()
-            found[0] = search_source(room, 0)
-            seconds += (time.perf_counter() - start) * (n_sources - 1)
-    # the processes take the parts first and then the searches from the last source back
-    tasks = [("part", s, k) for s, k in parts[traced:]] + [("search", s) for s in reversed(to_search) if s not in found]
-    work = pool.work(job, tasks) if seconds > _PROCESS_SECONDS else None
+    tracer, totals = _tracer(job), []
+    for s in range(n_sources):
+        jobs.check()
+        totals.append(_traced(tracer, job["trace"], s))
+    if not search:
+        return totals
+    start = time.perf_counter()
+    found = {0: search_source(room, 0)}
+    seconds = (time.perf_counter() - start) * (n_sources - 1)
+    tasks = [("search", s) for s in reversed(range(1, n_sources))]
     results = None
-    if work is not None:
-        for index in reversed(range(len(parts) - traced, len(tasks))):
-            if work.claim(index):
-                found[tasks[index][1]] = search_source(room, tasks[index][1])
-        results = work.results()
+    if seconds > _PROCESS_SECONDS:
+        # the rays stay here: a search needs the positions alone
+        work = pool.work(dict(job, trace={"positions": job["trace"]["positions"]}), tasks)
+        if work is not None:
+            for index in reversed(range(len(tasks))):
+                if work.claim(index):
+                    found[tasks[index][1]] = search_source(room, tasks[index][1])
+            results = work.results()
     if results is None:
-        for s in to_search:
+        for s in range(n_sources):
             if s not in found:
                 found[s] = search_source(room, s)
-        tracer = _tracer(job) if tracer is None else tracer
-        for s, k in parts[traced:]:
-            jobs.check()
-            totals[s] = _added(totals[s], _traced_part(tracer, job["trace"], s, k))
     here = set(found)
     if results is not None:
-        for task, result in zip(tasks, results):
-            if task[0] == "part":
-                totals[task[1]] = _added(totals[task[1]], result)
-            elif task[1] not in here:
-                found[task[1]] = result
-    if search:
-        take_search(room, [found[s] for s in range(n_sources)], searched_here=here)
+        for (_, s), result in zip(tasks, results):
+            if s not in here:
+                found[s] = result
+    take_search(room, [found[s] for s in range(n_sources)], searched_here=here)
     return totals
 
 
@@ -553,6 +518,5 @@ def directional_histograms(
             geometry, sources, mic_positions, fs, directions, max_order, duration, n_rays, receiver_radius, energy_threshold, air_absorption, seed, air
         )
         microphones = [(room.mic_array.R[:, m], d) for m, d in enumerate(unit)]
-        with Pool() as pool:
-            totals = _searched_and_traced(room, _job(room, geometry, max_order, air_absorption, air, microphones, seed), False, pool)
+        totals = _searched_and_traced(room, _job(room, geometry, max_order, air_absorption, air, microphones, seed), False)
     return [[_directional_histogram(room, per_source[m], d, duration, air_absorption) for per_source in totals] for m, d in enumerate(unit)]

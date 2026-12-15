@@ -75,7 +75,7 @@ class Mono(SimulationMethod):
     >>> ir.sampling_rate, ir.n_channels, ir.generation["method"]
     (48000, 1, 'mono')
 
-    Ray tracing, on by default, adds the late reflections; the seed makes a run repeatable.
+    Ray tracing, on by default, adds the late reflections; the seed makes a run repeatable on the same number of cores.
 
     >>> responses = scene.simulate(ca.Mono(n_rays=2000, duration=0.5))
     >>> ir = next(iter(responses.values()))

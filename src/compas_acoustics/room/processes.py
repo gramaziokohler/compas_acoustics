@@ -1,8 +1,8 @@
-"""Processes that take tasks of a simulation: image source searches and parts of the ray trace.
+"""The cores a simulation uses, and processes that take tasks of it: image source searches.
 
-pyroomacoustics' search and ray tracer run on one core each and hold the interpreter's lock, so only processes run them
-at once. What a task is, and what its result, is :func:`compas_acoustics.room.raytracing._task`'s to say: here the
-tasks of a job are a list, and each process takes those no other took yet, as the process that gave them may too.
+pyroomacoustics' search runs on one core and holds the interpreter's lock, so only processes run several at once. What a
+task is, and what its result, is :func:`compas_acoustics.room.raytracing._task`'s to say: here the tasks of a job are a
+list, and each process takes those no other took yet, as the process that gave them may too.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import time
 import warnings
 from pathlib import Path
 
-__all__ = ["Pool", "can_start"]
+__all__ = ["Pool", "can_start", "usable_cores"]
 
 _SUPERVISOR = str(Path(__file__).with_name("_supervisor.py"))
 # What each process runs: not the caller's script, which may have no main guard. It imports from where this one does.
@@ -27,9 +27,16 @@ _WORK = (
     "from compas_acoustics.room.processes import _work\n"
     "_work(sys.argv[1])"
 )
-_FAILED = "The image source search or ray trace in processes of its own failed ({}): it runs in this one, which is slower."
+_FAILED = "The image source search in processes of its own failed ({}): it runs in this one, which is slower."
 # about what a process holds, mostly Python and the libraries it imports: the package's choice
 _PROCESS_MEMORY = 200 * 2**20
+
+
+def usable_cores() -> int:
+    """The cores a simulation may keep busy: all but two, or all but one on a machine with fewer than eight, so that
+    the machine stays usable meanwhile (the package's choice); at least one."""
+    cores = os.cpu_count() or 1
+    return max(1, cores - (2 if cores >= 8 else 1))
 
 
 def can_start() -> bool:
@@ -171,7 +178,7 @@ class _Work:
             time.sleep(0.02)
 
     def _loaded(self):
-        # one at a time: the parts of a long trace in many directions are large
+        # one at a time: the searches of a scene with many faces are large
         for i in range(self._n_tasks):
             if i in self._here:
                 yield None
@@ -205,11 +212,10 @@ def _work(folder: str) -> None:
             job = pickle.load(file)
         if job["module"] != __file__:
             raise RuntimeError(f"it would use another copy of compas_acoustics, {__file__}")
-        kept = {}
         for i, task in enumerate(job["tasks"]):
             if not _claimed(job_folder, i):
                 continue
-            result = _task(job, task, kept)
+            result = _task(job, task)
             # written whole before it is seen
             with open(os.path.join(job_folder, f"result{i}.part"), "wb") as file:
                 pickle.dump(result, file)

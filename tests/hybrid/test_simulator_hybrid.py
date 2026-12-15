@@ -474,7 +474,8 @@ def test_the_hybrids_own_reference_lengthens_until_it_holds_its_decay():
 
     hard, soft = AcousticMaterial("hard", 0.02, 0.1), AcousticMaterial("soft", 0.9, 0.1)
     scene = make(materials={"floor": soft, "ceiling": soft, "left_wall": hard, "right_wall": hard, "front_wall": hard, "back_wall": hard})
-    hybrid = Ambisonics(**FAST)
+    # with the default rays, the fit's reverberation time and the T30 that sets the length differ by chance
+    hybrid = Ambisonics(n_rays=400_000, **FAST)
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         warnings.filterwarnings("ignore", category=DiffuseFieldWarning)
@@ -703,10 +704,10 @@ def test_a_run_cancelled_while_it_waits_for_another_stops_at_once(monkeypatch, m
     scene = make()
     method = Ambisonics(references(scene), late_envelope="directional", seed=1, **FAST) if method == "given reference" else method(seed=1, **FAST)
     searches, traces, cancelled = [], [], []
-    lock, search, trace = geometry.PRA_STATE, pra.Room.image_source_model, raytracing._traced_part
+    lock, search, trace = geometry.PRA_STATE, pra.Room.image_source_model, raytracing._traced
     asked, held, done = threading.Event(), threading.Event(), threading.Event()
     monkeypatch.setattr(pra.Room, "image_source_model", lambda room: searches.append(room) or search(room))
-    monkeypatch.setattr(raytracing, "_traced_part", lambda *part: traces.append(part) or trace(*part))
+    monkeypatch.setattr(raytracing, "_traced", lambda *args: traces.append(args) or trace(*args))
     holder, run = threading.Thread(target=another), threading.Thread(target=simulate)
     holder.start()
     assert held.wait(10)
