@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * `Scene.check()` and `Scene.display_in_viewer()` report and show whether the room closes, with its open edges in red.
 * The Grasshopper Scene component shows the room's volume, open edges and face count in its strip, as a table with coloured lines, draws open edges in red in the viewport and has an `open_edges` output.
+* Added `survey` to `EnergyMap.from_scene` and to the Grasshopper Visualise Energy Map component: a quick, rougher map for comparing designs.
 
 ### Changed
 

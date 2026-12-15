@@ -19,7 +19,10 @@ from scipy.spatial import cKDTree
 from compas_acoustics.defaults import Defaults
 from compas_acoustics.defaults import _PackageDtype
 
-__all__ = ["EnergyMap", "map_rays"]
+__all__ = ["SURVEY_RAYS", "EnergyMap", "map_rays"]
+
+# Rays per source of a survey, and the fewest of any map (the package's choice)
+SURVEY_RAYS = 20_000
 
 
 def map_rays(volume: float, duration: float) -> int:
@@ -31,7 +34,7 @@ def map_rays(volume: float, duration: float) -> int:
     """
     c = Defaults().DEFAULT_SPEED_OF_SOUND
     n = math.ceil(16000 * volume / (math.pi * 0.5**2 * c * duration))
-    return int(min(max(n, 20000), 250000))
+    return int(min(max(n, SURVEY_RAYS), 250000))
 
 
 class EnergyMap(_PackageDtype, Data):
@@ -107,7 +110,9 @@ class EnergyMap(_PackageDtype, Data):
         return np.arange(count) * per * self.bin_size, levels
 
     @classmethod
-    def from_scene(cls, scene, points, source_index=None, n_rays=None, image_source_order=1, duration=None, air_absorption=True, seed=True, ray_spacing=1.0) -> "EnergyMap":
+    def from_scene(
+        cls, scene, points, source_index=None, n_rays=None, image_source_order=1, duration=None, air_absorption=True, seed=True, ray_spacing=1.0, survey=False
+    ) -> "EnergyMap":
         """The energy map of ``scene``'s sources at ``points``.
 
         Points outside the room or inside a closed obstacle are left out with one ``UserWarning``.
@@ -133,6 +138,8 @@ class EnergyMap(_PackageDtype, Data):
             interpolated to the others from the four nearest by inverse squared distance; None traces them to every
             point. The image sources are computed at every point. The package's choice: a run costs rays times
             receivers.
+        survey : bool, default=False
+            True traces 20000 rays, whatever the room: a quick, rougher map for comparing designs. Not with ``n_rays``.
         """
         from compas_acoustics.room.geometry import RoomGeometry
         from compas_acoustics.room.raytracing import default_duration
@@ -140,6 +147,8 @@ class EnergyMap(_PackageDtype, Data):
 
         if image_source_order < 1:
             raise ValueError(f"image_source_order must be 1 or more, got {image_source_order!r}")
+        if survey and n_rays is not None:
+            raise ValueError(f"a survey sets the ray count itself: pass survey=True or n_rays={n_rays!r}, not both")
         if source_index is None:
             sources = list(scene.sources)
         else:
@@ -159,7 +168,7 @@ class EnergyMap(_PackageDtype, Data):
         bands = np.asarray(Defaults().DEFAULT_FREQUENCY_BANDS, dtype=float)
 
         if n_rays is None:
-            n_rays = map_rays(geometry.volume, duration)
+            n_rays = SURVEY_RAYS if survey else map_rays(geometry.volume, duration)
         fs = int(scene.sampling_rate)
         mapped = points[inside]
         receivers = mapped if ray_spacing is None else _ray_receivers(mapped, ray_spacing)
