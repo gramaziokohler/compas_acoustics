@@ -4,7 +4,7 @@
   within 1 dB, worked out from the room's volume, and at least 20000. Simulate Binaural and Simulate Ambisonics trace
   their own reference with the same count.
 * With `duration` empty, Simulate Mono starts from 1.5 times the longest Eyring reverberation time, between 0.5 and
-  12 s. While the responses end before two thirds of their T30, it traces again with a longer duration, up to 12 s.
+  12 s. While the responses end before two thirds of their T30, it makes them longer, up to 12 s, from the same rays.
   It keeps a duration you give, and warns when that duration cuts the decay.
 * Materials without scattering coefficients scatter 0.05 in every band.
 * The seed starts at 42, as in the method. Another seed gives another realisation of the rays.

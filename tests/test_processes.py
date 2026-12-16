@@ -143,15 +143,20 @@ def test_each_source_is_traced_once_and_repeats_on_the_same_cores(monkeypatch):
     assert not np.array_equal(histograms()[1][1].energy, six[1][1].energy)
 
 
+@pytest.mark.parametrize("trace_duration", [None, 12.0])
 @pytest.mark.parametrize("directions", [None, DIRECTIONS])
-def test_the_tracers_histograms_are_as_long_as_the_run(directions):
+def test_the_tracers_histograms_are_as_long_as_the_run(directions, trace_duration):
     """Every ray thread holds a copy of them: at the tracer's default of 10 s a large map would fill the memory."""
     g = RoomGeometry.from_scene(scene())
     room, duration, unit = raytracing._traced_room(g, [source_to_pra(x) for x in scene().sources], MICS, FS, directions, 2, 0.4, 2000, 0.5, 1e-7, True, 3, None)
     microphones = [(MICS[:, m], None if unit is None else unit[m]) for m in range(2)]
-    engine = raytracing._tracer(raytracing._job(room, g, 2, True, None, microphones, 3))
+    engine = raytracing._tracer(raytracing._job(room, g, 2, True, None, microphones, 3, trace_duration))
     bins = [line.get_hist().shape[1] for m in engine.microphones for line in m.histograms]
     assert max(bins) <= 2 * duration / raytracing._HIST_BIN
+
+
+def test_a_run_longer_than_its_trace_duration_traces_to_its_own_end():
+    assert_same(run(trace_duration=0.1), run())
 
 
 @pytest.mark.parametrize("cores", [2, 3, 8, 64])
@@ -201,15 +206,15 @@ def test_a_short_trace_with_a_long_search_searches_the_first_source_here_and_the
 
 def test_a_longer_run_takes_the_search_and_gives_the_processes_nothing(monkeypatch, given):
     """As when Mono lengthens a response: the processes start once, for the searches of the first run."""
-    alone = run(duration=0.6)
+    alone = run(duration=0.6, trace_duration=1.0)
     monkeypatch.setattr(raytracing, "_PROCESS_SECONDS", -1.0)
     started, start = [], processes.Pool._start
     monkeypatch.setattr(processes.Pool, "_start", lambda pool, n: started.append(n) or start(pool, n))
     with warnings.catch_warnings(), processes.Pool() as pool:
         warnings.simplefilter("error", UserWarning)
-        shorter = run(pool=pool)
+        shorter = run(trace_duration=1.0, pool=pool)
         assert pool.started
-        assert_same(run(duration=0.6, searched=shorter.room, pool=pool), alone)
+        assert_same(run(duration=0.6, earlier=shorter, pool=pool), alone)
     assert len(started) == 1
     assert given == [[("search", 2), ("search", 1)]]
 

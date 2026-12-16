@@ -51,6 +51,7 @@ from compas_acoustics.room.pra import source_to_pra
 from compas_acoustics.room.processes import _physical_memory
 from compas_acoustics.room.processes import usable_cores
 from compas_acoustics.room.raytracing import DURATION_RT_FACTOR
+from compas_acoustics.room.raytracing import MAX_DURATION
 from compas_acoustics.room.raytracing import MIN_RAYS
 from compas_acoustics.room.raytracing import DirectionalHistogram
 from compas_acoustics.room.raytracing import default_duration
@@ -314,6 +315,8 @@ class _HybridMethod(SimulationMethod):
             air_absorption=air_absorption,
             seed=self.seed,
             air=air,
+            # as the trace of a reference the method makes itself, whose rays these then are
+            trace_duration=MAX_DURATION,
         )
         return histograms, n_rays
 
@@ -454,7 +457,7 @@ class _HybridMethod(SimulationMethod):
         ``run`` is the :class:`~compas_acoustics.room.raytracing.RayTracedRun` whose image source search the early
         field reuses: that of the reference the method traces itself, or of a given ray-tracing ``Mono`` at the
         method's image source order; else None. The method's own reference is ``Mono(ray_tracing=True)`` at its image
-        source order, seed and air, at first as long as the longer of ``duration`` and the mono default and traced again
+        source order, seed and air, at first as long as the longer of ``duration`` and the mono default and made
         longer while it ends before 2/3 of its T30 (``Mono._run``), and, with a late envelope, traced with the
         histogram's ray count. ``directions`` (per receiver, room coordinates) make that
         trace return the histograms.
@@ -562,7 +565,7 @@ _ENGINE_PARAMETERS = """
         Single-slope fit range from -5 dB: 30 is T30, 20 is T20.
     duration : float, optional
         In seconds; default 1.5 times the longest RT of each pair's target (the package's choice). The method's own
-        reference lasts at least the mono default and is traced again longer while it ends before 2/3 of its T30; a
+        reference lasts at least the mono default and is made longer while it ends before 2/3 of its T30; a
         directional histogram traced for a given reference lasts ``duration``, or the mono default. A reference
         shorter than 2/3 of its reverberation time warns.
     n_rays : int, optional
