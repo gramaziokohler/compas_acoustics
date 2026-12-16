@@ -197,8 +197,9 @@ class _Search:
     """The search's own verdict on a wall sequence, from its walls' functions and in its float32.
 
     The search mirrors the source across each wall in turn, where the point lies behind it, and takes the image as
-    visible from a receiver when, level by level from the image down to the source, nothing obstructs the segment
-    from the point reached to the level's image and that segment crosses the level's generating wall.
+    visible from a receiver when, level by level from the image down to the source, the segment from the point reached
+    to the level's image crosses the level's generating wall and no wall blocks it on the way there, the part the
+    sound travels.
     """
 
     def __init__(self, engine):
@@ -231,6 +232,8 @@ class _Search:
         return True
 
     def _obstructed(self, point, image, generating: int) -> bool:
+        """Whether a wall blocks the segment from ``point`` to ``image`` before the ``generating`` wall, or anywhere
+        for the source itself (``generating`` < 0)."""
         crossing = np.zeros(3, dtype=np.float32)
         for wall in self.obstructing:
             # 0: within the segment and the polygon, 2: on the polygon's border

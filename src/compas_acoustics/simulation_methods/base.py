@@ -46,11 +46,12 @@ def image_source_search_seconds(n_faces: int, order: int, n_receivers: int = 1) 
     """The package's order-of-magnitude estimate of the image source search time of one source in seconds, for
     warnings.
 
-    The search tests every image against every receiver, so its time is in proportion to their number, and it
-    grows by a factor of about ``n_faces / 1.9`` per order. Its constants were fitted to timed searches; a room of
-    many faces may take several times longer from order 3 on, and the times depend on the machine.
+    The search visits every image, about ``n_faces / 1.9`` times as many per order, and tests each against every
+    receiver, which takes about a quarter of the time an image takes itself. The constants are fitted to searches timed
+    with pyroomacoustics 0.11 in rooms of 21 to 798 faces, which from order 2 on took between 0.3 and 2.3 times the
+    estimate; the times depend on the machine.
     """
-    return 5e-9 * n_receivers * n_faces * (n_faces / 1.9) ** order
+    return (8e-8 + 2e-8 * n_receivers) * (n_faces / 1.9) ** order
 
 
 def _warn_if_the_search_is_slow(geometry, order: int, n_receivers: int) -> None:

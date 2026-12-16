@@ -35,8 +35,8 @@ class Mono(SimulationMethod):
     Parameters
     ----------
     image_source_order : int, default=3
-        Last image source order. With ``ray_tracing`` the rays also hold this order, the later ones and the
-        scattered energy (:mod:`compas_acoustics.room.raytracing`). The search cost grows steeply with the order
+        Last image source order. With ``ray_tracing`` the rays hold the later orders and the scattered energy of
+        every reflection (:mod:`compas_acoustics.room.raytracing`). The search cost grows steeply with the order
         (:func:`~compas_acoustics.simulation_methods.image_source_search_seconds`).
     ray_tracing : bool, default=True
         Materials without scattering coefficients scatter 0.05 in every band. Without it, the settings ``n_rays``
