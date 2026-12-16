@@ -139,7 +139,9 @@ class EnergyMap(_PackageDtype, Data):
             point. The image sources are computed at every point. The package's choice: a run costs rays times
             receivers.
         survey : bool, default=False
-            True traces 20000 rays, whatever the room: a quick, rougher map for comparing designs. Not with ``n_rays``.
+            True traces 20000 rays, whatever the room, and once for all bands, with each material's scattering averaged
+            over them: a quick, rougher map for comparing designs. Not with ``n_rays``. The full map traces once per
+            set of bands in which every material scatters alike.
         """
         from compas_acoustics.room.geometry import RoomGeometry
         from compas_acoustics.room.raytracing import default_duration
@@ -172,7 +174,7 @@ class EnergyMap(_PackageDtype, Data):
         fs = int(scene.sampling_rate)
         mapped = points[inside]
         receivers = mapped if ray_spacing is None else _ray_receivers(mapped, ray_spacing)
-        rays, bin_size = _ray_energy(geometry, sources, receivers, fs, image_source_order, duration, n_rays, air_absorption, _seed(seed), bands)
+        rays, bin_size = _ray_energy(geometry, sources, receivers, fs, image_source_order, duration, n_rays, air_absorption, _seed(seed), bands, mean_scattering=survey)
         if receivers is not mapped:
             rays = _interpolate(receivers, rays, mapped)
         early = _image_source_energy(geometry, sources, mapped, fs, image_source_order, air_absorption, bands, rays.shape[2], bin_size)
@@ -223,9 +225,10 @@ def _level_weights(source) -> np.ndarray:
     return np.array([10.0 ** ((spl + 20.0 * np.log10(4.0 * np.pi)) / 10.0) for spl in np.asarray(source.spl, dtype=float)])
 
 
-def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorption, seed, bands) -> np.ndarray:
+def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorption, seed, bands, mean_scattering=False) -> np.ndarray:
     """The rays' energy past ``order`` at every microphone, weighted by each source's level, (m, b, bins), and the
-    tracer's bin size in seconds."""
+    tracer's bin size in seconds. ``mean_scattering`` as in
+    :func:`~compas_acoustics.room.raytracing.directional_histograms`."""
     from compas_acoustics.room.pra import source_to_pra
     from compas_acoustics.room.raytracing import directional_histograms
     from compas_acoustics.worker import jobs
@@ -246,6 +249,7 @@ def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorp
         n_rays=n_rays,
         air_absorption=air_absorption,
         seed=seed,
+        mean_scattering=mean_scattering,
     )
     # one room's bands and bins for every histogram
     first = histograms[0][0]

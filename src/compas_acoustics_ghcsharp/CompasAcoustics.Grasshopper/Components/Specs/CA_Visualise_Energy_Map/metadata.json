@@ -51,7 +51,7 @@
             },
             {
                 "name": "survey",
-                "description": "Trace fewer rays for a quick, rougher map while you compare designs. Turn it off for the final map.",
+                "description": "Trace fewer rays, with each material's scattering averaged over the frequency bands, for a quick, rougher map while you compare designs. Turn it off for the final map.",
                 "optional": true,
                 "scriptParamAccess": 0,
                 "typeHintID": "bool",
