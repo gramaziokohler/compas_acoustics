@@ -330,12 +330,12 @@ def _tracer(job: dict):
     # before the microphones: their histograms take the length set here, else 10 s, and every ray thread has a copy
     room.set_ray_tracing(**job["tracer"])
     room.add_microphone_array(pra.MicrophoneArray(job["mics"], job["room"]["fs"]))
-    # after them: the rays run longer, and only a histogram that a later ray hits grows
-    if (job["trace_duration"] or 0.0) > job["tracer"]["time_thres"]:
-        room.set_ray_tracing(**dict(job["tracer"], time_thres=job["trace_duration"]))
     engine = room.room_engine
     for position, _ in job["microphones"][room.mic_array.M :]:
         engine.add_mic(position)
+    # after all of them: the rays run longer, and only a histogram that a later ray hits grows
+    if (job["trace_duration"] or 0.0) > job["tracer"]["time_thres"]:
+        room.set_ray_tracing(**dict(job["tracer"], time_thres=job["trace_duration"]))
     # A microphone with directions holds a search tree on its own memory and is not safe to copy: all are added before
     # any gets its directions, so no later addition moves one (MSVC grows the list by half).
     for m, (_, directions) in enumerate(job["microphones"]):

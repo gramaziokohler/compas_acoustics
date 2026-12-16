@@ -642,6 +642,20 @@ def test_a_traced_reference_shares_its_search_and_rays_with_the_early_field_and_
     assert np.array_equal(ir.ir, other.ir)
 
 
+@pytest.mark.parametrize("reference, trace_duration", [(Mono(n_rays=2000, duration=0.5), None), (Mono(n_rays=2000), 12.0), ("dict", None)])
+def test_only_a_given_mono_that_finds_its_length_has_histograms_of_rays_past_their_end(monkeypatch, reference, trace_duration):
+    """Its own rays run that long, and the histograms are those of the same rays; the others keep the rays that end
+    with them."""
+    import compas_acoustics.room.raytracing as raytracing
+
+    asked, traced = [], raytracing.directional_histograms
+    monkeypatch.setattr(raytracing, "directional_histograms", lambda *args, **kwargs: asked.append(kwargs["trace_duration"]) or traced(*args, **kwargs))
+    scene = make()
+    given = references(scene) if reference == "dict" else reference
+    scene.simulate(Ambisonics(given, sh_order=1, late_envelope="directional", n_rays=2000, **FAST))
+    assert asked == [trace_duration]
+
+
 @pytest.mark.parametrize("scattering", [False, True])
 def test_a_given_mono_reference_at_the_methods_order_lends_its_search_to_the_early_field(scattering):
     """Bit for bit what its responses given as a dict give, with which the early field searches its own room."""

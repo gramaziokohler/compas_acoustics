@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 * Removed `compas_acoustics.room.raytracing.PARTS`: each source's rays are traced in one call.
+* Removed the `searched` argument of `compas_acoustics.room.raytracing.ray_traced_run`: `earlier` takes over a whole run, with its image sources and its rays.
 
 ## [0.2.2] 2026-12-08
 

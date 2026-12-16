@@ -315,8 +315,8 @@ class _HybridMethod(SimulationMethod):
             air_absorption=air_absorption,
             seed=self.seed,
             air=air,
-            # as the trace of a reference the method makes itself, whose rays these then are
-            trace_duration=MAX_DURATION,
+            # the rays of a given Mono that finds its length itself run that long (Mono._run): these are then the same
+            trace_duration=MAX_DURATION if isinstance(self.reference, Mono) and self.reference.duration is None else None,
         )
         return histograms, n_rays
 

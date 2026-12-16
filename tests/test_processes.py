@@ -149,7 +149,8 @@ def test_the_tracers_histograms_are_as_long_as_the_run(directions, trace_duratio
     """Every ray thread holds a copy of them: at the tracer's default of 10 s a large map would fill the memory."""
     g = RoomGeometry.from_scene(scene())
     room, duration, unit = raytracing._traced_room(g, [source_to_pra(x) for x in scene().sources], MICS, FS, directions, 2, 0.4, 2000, 0.5, 1e-7, True, 3, None)
-    microphones = [(MICS[:, m], None if unit is None else unit[m]) for m in range(2)]
+    # with directions, those of a response's run: every microphone and its copy that sorts by them
+    microphones = [(MICS[:, m], None) for m in range(2)] + [(MICS[:, m], d) for m, d in enumerate(unit or [])]
     engine = raytracing._tracer(raytracing._job(room, g, 2, True, None, microphones, 3, trace_duration))
     bins = [line.get_hist().shape[1] for m in engine.microphones for line in m.histograms]
     assert max(bins) <= 2 * duration / raytracing._HIST_BIN
