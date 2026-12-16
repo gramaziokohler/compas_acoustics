@@ -12,8 +12,10 @@ from compas_acoustics import AcousticObjectsLibrary
 from compas_acoustics import Receiver
 from compas_acoustics import Scene
 from compas_acoustics import Source
+from compas_acoustics.room import raytracing
 from compas_acoustics.simulation_methods import Mono
 from compas_acoustics.simulation_methods import SimulationContext
+from compas_acoustics.room.raytracing import MAX_DURATION
 from compas_acoustics.room.raytracing import default_duration
 from compas_acoustics.room.raytracing import image_source_rirs
 from compas_acoustics.room.raytracing import ray_traced_run
@@ -323,48 +325,48 @@ def test_a_default_duration_lengthens_until_the_response_holds_its_decay():
     assert length >= 2.0 / 3.0 * np.nanmax(np.asarray(Analyser(ir).reverberation_times()["T30"], dtype=float))
 
 
-def test_a_lengthened_run_searches_once_and_is_the_run_at_its_length(monkeypatch):
+@pytest.fixture
+def traces(monkeypatch):
+    """The rays of every trace."""
+    made, trace = [], raytracing._traced
+    monkeypatch.setattr(raytracing, "_traced", lambda engine, rays, source: made.append(len(rays["rays"][source][0])) or trace(engine, rays, source))
+    return made
+
+
+@pytest.mark.filterwarnings("ignore::compas_acoustics.room.diffuse.DiffuseFieldWarning")
+@pytest.mark.parametrize("n_rays", [ENOUGH_RAYS, 2 * ENOUGH_RAYS])
+def test_a_lengthened_run_searches_and_traces_once_and_is_the_run_at_its_length(monkeypatch, traces, n_rays):
     import compas_acoustics.simulation_methods.pra as module
 
     runs, searches = [], []
     run, search = module.ray_traced_run, pra.Room.image_source_model
     monkeypatch.setattr(module, "ray_traced_run", lambda *args, **kwargs: runs.append((args, kwargs)) or run(*args, **kwargs))
     monkeypatch.setattr(pra.Room, "image_source_model", lambda room: searches.append(room) or search(room))
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DiffuseFieldWarning)
-        (ir,) = simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(n_rays=ENOUGH_RAYS, seed=1, normalize=False)).values()
+    (ir,) = simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(n_rays=n_rays, seed=1, normalize=False)).values()
     assert len(runs) > 1
-    assert len(searches) == 1
+    assert len(searches) == 1 and traces == [n_rays]
     args, kwargs = runs[-1]
-    ((alone,),) = run(*args, **dict(kwargs, searched=None)).responses
+    ((alone,),) = run(*args, **dict(kwargs, earlier=None)).responses
     assert np.array_equal(ir.ir, alone)
 
 
-@pytest.fixture
-def traces(monkeypatch):
-    """The ``(rays, duration)`` of every ray trace of a run, with ``ENOUGH_RAYS`` as the default count."""
+def test_a_given_duration_ends_the_rays_with_the_response(monkeypatch):
     import compas_acoustics.simulation_methods.pra as module
 
-    made, run = [], module.ray_traced_run
-    monkeypatch.setattr(module, "ray_traced_run", lambda *a, **k: made.append((k["n_rays"], k["duration"])) or run(*a, **k))
-    monkeypatch.setattr(module, "default_rays", lambda *a: ENOUGH_RAYS)
-    return made
+    asked, run = [], module.ray_traced_run
+    monkeypatch.setattr(module, "ray_traced_run", lambda *a, **k: asked.append(k["trace_duration"]) or run(*a, **k))
+    for duration in (0.5, None):
+        simulator().simulate(Mono(n_rays=500, seed=1, duration=duration))
+    assert asked == [None, MAX_DURATION]
 
 
-@pytest.mark.filterwarnings("ignore")
-def test_a_run_with_many_rays_finds_its_length_with_the_default_rays(traces):
-    simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(n_rays=2 * ENOUGH_RAYS, seed=1))
-    rays = [n for n, _ in traces]
-    assert rays[0] == ENOUGH_RAYS and rays[-1] == 2 * ENOUGH_RAYS
-    # the first trace takes the default length, None, and the full one the length the short ones found
-    assert traces[0][1] is None and traces[rays.index(2 * ENOUGH_RAYS)][1] is not None
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize("settings", [{"n_rays": ENOUGH_RAYS}, {"n_rays": 500}, {"n_rays": 2 * ENOUGH_RAYS, "duration": 0.5}])
-def test_a_run_with_the_default_rays_or_a_given_duration_traces_no_short_one(traces, settings):
-    simulator(IN_THE_CORNER, OUTRUNS_EYRING).simulate(Mono(seed=1, **settings))
-    assert {n for n, _ in traces} == {settings["n_rays"]}
+def test_a_run_cannot_outlast_the_rays_it_takes_over():
+    g = geometry()
+    run = dict(max_order=1, n_rays=500, seed=1)
+    args = (g, [pra.SoundSource(SOURCE)], RECEIVER.reshape(3, 1), FS)
+    shorter = ray_traced_run(*args, duration=0.3, **run)
+    with pytest.raises(ValueError, match="ran for 0.3 s"):
+        ray_traced_run(*args, duration=0.6, earlier=shorter, **run)
 
 
 @pytest.mark.parametrize("order", [0, 3])
@@ -381,9 +383,10 @@ def test_a_run_that_takes_over_a_search_is_the_run_that_searches(monkeypatch, or
         sources = [pra.SoundSource(np.array(position)) for position in ([1.5, 2.5, 1.5], [2.5, 4.6, 1.6])]
         return ray_traced_run(g, sources, mics, FS, max_order=order, duration=duration, n_rays=2000, seed=3, directions=[np.eye(3), -np.eye(3)], **kwargs)
 
-    alone, shorter = run(0.6), run(0.4)
+    alone, shorter = run(0.6, trace_duration=1.0), run(0.4, trace_duration=1.0)
     monkeypatch.setattr(pra.Room, "image_source_model", lambda room: pytest.fail("searched again"))
-    taken = run(0.6, searched=shorter.room)
+    monkeypatch.setattr(raytracing, "_traced", lambda *args: pytest.fail("traced again"))
+    taken = run(0.6, earlier=shorter)
     assert bool(alone.room.visibility[0].any()) == (order > 0)
     assert alone.room.visibility[1].any()
     for m in range(2):
