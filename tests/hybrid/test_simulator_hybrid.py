@@ -474,7 +474,8 @@ def test_the_hybrids_own_reference_lengthens_until_it_holds_its_decay():
 
     hard, soft = AcousticMaterial("hard", 0.02, 0.1), AcousticMaterial("soft", 0.9, 0.1)
     scene = make(materials={"floor": soft, "ceiling": soft, "left_wall": hard, "right_wall": hard, "front_wall": hard, "back_wall": hard})
-    hybrid = Ambisonics(**FAST)
+    # with the default rays, the fit's reverberation time and the T30 that sets the length differ by chance
+    hybrid = Ambisonics(n_rays=400_000, **FAST)
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         warnings.filterwarnings("ignore", category=DiffuseFieldWarning)
@@ -653,17 +654,33 @@ def test_a_given_mono_reference_at_the_methods_order_lends_its_search_to_the_ear
 
 
 def test_the_pairs_render_on_the_threads_that_fit_in_half_the_machines_memory(monkeypatch):
-    """A pair of 4 s on 96 delays peaks at about 2.5 GB."""
+    """A pair of 4 s on 96 delays peaks at about 2.5 GB; at most four render at once."""
     import compas_acoustics.simulation_methods.hybrid as module
+    from compas_acoustics.room import processes
 
-    monkeypatch.setattr(module.os, "cpu_count", lambda: 16)
-    for memory, threads in ((64e9, 6), (16e9, 3), (8e9, 1), (2e9, 1)):
+    monkeypatch.setattr(processes.os, "cpu_count", lambda: 16)
+    for memory, threads in ((64e9, 4), (16e9, 3), (8e9, 1), (2e9, 1)):
         monkeypatch.setattr(module, "_physical_memory", lambda: memory)
         assert module._pair_threads(6, 4 * FS, 96) == threads
-    monkeypatch.setattr(module.os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(processes.os, "cpu_count", lambda: 2)
     assert module._pair_threads(6, 4 * FS, 96) == 1
     monkeypatch.setattr(module, "_physical_memory", lambda: 64e9)
-    assert module._pair_threads(6, 4 * FS, 96) == 2
+    assert module._pair_threads(6, 4 * FS, 96) == 1
+
+
+def test_the_pairs_and_their_filters_share_the_usable_cores(monkeypatch):
+    import compas_acoustics.simulation_methods.hybrid as module
+    from compas_acoustics.hybrid.envelope import FILTER_THREADS
+    from compas_acoustics.room import processes
+
+    given, prepare = [], module.prepare
+    monkeypatch.setattr(processes.os, "cpu_count", lambda: 14)
+    monkeypatch.setattr(module, "_physical_memory", lambda: 64e9)
+    monkeypatch.setattr(module, "prepare", lambda *a, **k: given.append(FILTER_THREADS.get()) or prepare(*a, **k))
+    scene = make([Receiver(f"r{i}", 8.0, 2.0 + i, 1.5) for i in range(4)])
+    scene.simulate(Ambisonics(tail="eyring", **FAST))
+    # 12 usable cores over 4 pairs at once
+    assert given == [3, 3, 3, 3]
 
 
 @pytest.mark.parametrize("method", [Mono, Binaural, Ambisonics, "given reference"])
@@ -703,10 +720,10 @@ def test_a_run_cancelled_while_it_waits_for_another_stops_at_once(monkeypatch, m
     scene = make()
     method = Ambisonics(references(scene), late_envelope="directional", seed=1, **FAST) if method == "given reference" else method(seed=1, **FAST)
     searches, traces, cancelled = [], [], []
-    lock, search, trace = geometry.PRA_STATE, pra.Room.image_source_model, raytracing._traced_part
+    lock, search, trace = geometry.PRA_STATE, pra.Room.image_source_model, raytracing._traced
     asked, held, done = threading.Event(), threading.Event(), threading.Event()
     monkeypatch.setattr(pra.Room, "image_source_model", lambda room: searches.append(room) or search(room))
-    monkeypatch.setattr(raytracing, "_traced_part", lambda *part: traces.append(part) or trace(*part))
+    monkeypatch.setattr(raytracing, "_traced", lambda *args: traces.append(args) or trace(*args))
     holder, run = threading.Thread(target=another), threading.Thread(target=simulate)
     holder.start()
     assert held.wait(10)

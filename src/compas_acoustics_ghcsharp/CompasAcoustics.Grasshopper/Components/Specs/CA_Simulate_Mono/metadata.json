@@ -90,7 +90,7 @@
             },
             {
                 "name": "seed",
-                "description": "Seed of the ray tracing: the same seed gives the same responses. Ray tracing only.",
+                "description": "Seed of the ray tracing: the same seed gives the same responses on the same computer. Ray tracing only.",
                 "optional": true,
                 "scriptParamAccess": 0,
                 "typeHintID": "int",

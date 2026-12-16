@@ -669,12 +669,13 @@ def test_energy_map_fixes_its_rays_seed_and_image_source_order():
     result = call("energy_map", scene, [[4, 3, 1.2]])
     geometry = RoomGeometry.from_scene(scene)
     assert result["n_rays"] == map_rays(geometry.volume, default_duration(geometry, True))
-    # the same map every run: a map has no setting to tune but its grid
+    # the same map every run: a map has its grid and survey to set, and nothing to tune
     assert "seed" not in result
     assert result["spl_a"] == call("energy_map", scene, [[4, 3, 1.2]])["spl_a"]
     for fixed in ("n_rays", "image_source_order", "seed"):
         with pytest.raises(TypeError):
             api.energy_map(scene, [[4, 3, 1.2]], **{fixed: 1})
+    assert call("energy_map", _map_scene(), [[4, 3, 1.2]], survey=True)["n_rays"] == 20000
 
 
 def test_energy_map_rejects_a_source_index_out_of_range():

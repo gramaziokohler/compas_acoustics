@@ -40,10 +40,9 @@ the Worker component again*, or *schema mismatch: press Install* on the Worker c
 
 **Symptom:** the component shows the run as cancelled, but the worker is still busy.
 
-**Cause:** Cancel takes effect when the current step ends. The image source search of one source, or one part of the
-ray trace (an eighth of a source's rays), that has started in the worker itself runs to its end; no further search or
-part starts. The [extra processes](#extra-python-processes-during-a-simulation) stop at once, and so does a run that
-waits for them.
+**Cause:** Cancel takes effect when the current step ends. The image source search or the ray trace of one source
+that has started in the worker itself runs to its end; no further one starts. The
+[extra processes](#extra-python-processes-during-a-simulation) stop at once, and so does a run that waits for them.
 
 Ray-traced simulations that overlap in one worker or Python process take turns for their image source searches and
 ray traces, so that each gives the same responses as on its own; rendering can still overlap. A run that waits for
@@ -55,23 +54,22 @@ another simulation's search and trace stops at once when it is cancelled.
 
 **Symptom:** Activity Monitor or Task Manager shows extra Python processes.
 
-**Cause:** the ray trace is split into parts, 8 per source, and each source's image source search is a task of its
-own. If what is left after the first part would take more than about 10 s in the worker or script, extra processes
-take it, up to one fewer than the computer's cores and as many as fit in half of its memory. Meanwhile the worker or
-script searches the sources that no process has taken. Mono keeps the processes for the whole simulation, including
-the run lengthened to the room's T30. A small extra process stops them when the simulation ends or is cancelled, or if
-the worker or script ends. This applies to Mono with ray tracing, to Binaural and Ambisonics when they trace their own
-reference or their directional histograms, and to Visualise Energy Map. It does not apply to responses passed in as
-the reference, such as Mono responses connected in Grasshopper, unless the late envelope is directional.
+**Cause:** each source's image source search is a task of its own. If the searches left after the first would take
+long in the worker or script, extra processes take them, as many as the computer's cores and memory allow. Meanwhile
+the worker or script searches the sources that no process has taken. The rays need no extra processes: they run on
+several cores in the worker or script itself. A small extra process stops the others when the simulation ends or is
+cancelled, or if the worker or script ends. This applies to Mono with ray tracing, and to Binaural and Ambisonics when
+they trace their own reference. It does not apply to Visualise Energy Map, nor to responses passed in as the
+reference, such as Mono responses connected in Grasshopper.
 
 **Fix:** none is needed. Python scripts do not need an `if __name__ == "__main__":` guard for this. Where Python runs
-inside another program and `sys.executable` is not a Python program, the search and the trace run without extra
-processes. The responses are the same as without the extra processes.
+inside another program and `sys.executable` is not a Python program, the searches run without extra processes. The
+responses are the same either way.
 
-## The image source search or ray trace in processes of its own failed
+## The image source search in processes of its own failed
 
-**Symptom:** the warning *The image source search or ray trace in processes of its own failed (...): it runs in this
-one, which is slower.*
+**Symptom:** the warning *The image source search in processes of its own failed (...): it runs in this one, which is
+slower.*
 
 **Cause:** the extra processes could not be started or failed; the brackets say why.
 
@@ -82,7 +80,7 @@ more slowly. The rest of that simulation runs without extra processes.
 
 **Symptom:** memory use is high while Binaural or Ambisonics renders.
 
-**Cause:** they render several source-receiver pairs at once, as many as are estimated to fit in half of the
+**Cause:** they render a few source-receiver pairs at once, as long as these are estimated to fit in half of the
 computer's memory. One pair always runs, even if it needs more.
 
 **Fix:** none is needed; the number of pairs follows the computer's memory.
@@ -91,8 +89,8 @@ computer's memory. One pair always runs, even if it needs more.
 
 **Symptom:** `ca.Binaural` or `ca.Ambisonics` raises `ImportError: ... needs Python >= 3.11`.
 
-**Cause:** they need Python 3.11 or newer (pyFDN, spharpy and multislope); on 3.9 and 3.10, Rhino 8's Python among
-them, `compas_acoustics` leaves them out.
+**Cause:** they need Python 3.11 or newer (pyFDN, spharpy and multislope); on 3.10
+`compas_acoustics` leaves them out.
 
 **Fix:** use an environment with Python 3.11 or newer. In Grasshopper the Simulate Binaural and Simulate Ambisonics
 components work anyway: they run in the worker, which has Python 3.12.

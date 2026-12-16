@@ -17,6 +17,7 @@ from compas_acoustics.room.processes import Pool
 from compas_acoustics.room.raytracing import DURATION_RT_FACTOR
 from compas_acoustics.room.raytracing import MAX_DURATION
 from compas_acoustics.room.raytracing import RayTracedRun
+from compas_acoustics.room.raytracing import default_rays
 from compas_acoustics.room.raytracing import image_source_rirs
 from compas_acoustics.room.raytracing import ray_traced_run
 
@@ -75,7 +76,7 @@ class Mono(SimulationMethod):
     >>> ir.sampling_rate, ir.n_channels, ir.generation["method"]
     (48000, 1, 'mono')
 
-    Ray tracing, on by default, adds the late reflections; the seed makes a run repeatable.
+    Ray tracing, on by default, adds the late reflections; the seed makes a run repeatable on the same number of cores.
 
     >>> responses = scene.simulate(ca.Mono(n_rays=2000, duration=0.5))
     >>> ir = next(iter(responses.values()))
@@ -149,8 +150,10 @@ class Mono(SimulationMethod):
 
         With ``lengthen`` (default: when ``duration`` is None) the rays are traced again, at 1.5 times the longest T30
         read, while the responses end before 2/3 of it, up to ``MAX_DURATION``: the default length comes from Eyring,
-        which a room with unevenly distributed absorption outlasts. The rule is the package's choice. The image
-        sources are searched once: a longer run takes the search of the one before.
+        which a room with unevenly distributed absorption outlasts. The rule is the package's choice. A method with
+        more rays than :func:`~compas_acoustics.room.raytracing.default_rays` finds that length with the default count
+        first, so that no trace of all its rays is wasted on one that proves too short. The image sources are searched
+        once: a later run takes the search of the one before.
         """
         if not context.sources or not context.receivers:
             return {}, None
@@ -167,8 +170,13 @@ class Mono(SimulationMethod):
 
         lengthen = self.duration is None if lengthen is None else lengthen
         duration = self.duration
+        n_rays, finding = self.n_rays, False
+        if lengthen and n_rays is not None:
+            room = context.geometry.to_pra(fs, 0, air=air_or_default(self.air))
+            fewer = default_rays(room.get_volume(), self.receiver_radius, float(room.c))
+            if fewer < n_rays:
+                n_rays, finding = fewer, True
         run = None
-        # the processes that trace the first run trace a longer one too, without starting again
         with Pool() as pool:
             while True:
                 jobs.progress("simulating")
@@ -179,21 +187,24 @@ class Mono(SimulationMethod):
                     fs,
                     max_order=self.image_source_order,
                     duration=duration,
-                    n_rays=self.n_rays,
+                    n_rays=n_rays,
                     receiver_radius=self.receiver_radius,
                     energy_threshold=self.energy_thres,
                     air_absorption=self.air_absorption,
                     seed=self.seed,
                     air=self.air,
-                    directions=directions,
+                    directions=None if finding else directions,
                     searched=None if run is None else run.room,
                     pool=pool,
                 )
                 rirs = self._responses(context, run.responses, fs)
                 length, longest = self._length_and_rt(rirs, fs)
-                if not lengthen or length >= 2.0 / 3.0 * longest or (duration or 0.0) >= MAX_DURATION:
+                if lengthen and length < 2.0 / 3.0 * longest and (duration or 0.0) < MAX_DURATION:
+                    duration = min(DURATION_RT_FACTOR * longest, MAX_DURATION)
+                elif finding:
+                    n_rays, finding = self.n_rays, False
+                else:
                     break
-                duration = min(DURATION_RT_FACTOR * longest, MAX_DURATION)
         self._warn_if_cut_short(length, longest, lengthen)
         return rirs, run
 

@@ -10,7 +10,6 @@ reference at the same image source order shares its search too. Each pair is pre
 
 from __future__ import annotations
 
-import os
 import threading
 import warnings
 from abc import abstractmethod
@@ -31,6 +30,7 @@ from compas_acoustics.hybrid.binaural import HrtfSet
 from compas_acoustics.hybrid.binaural import render_binaural
 from compas_acoustics.hybrid.early import ImageSourceSet
 from compas_acoustics.hybrid.early import image_sources
+from compas_acoustics.hybrid.envelope import FILTER_THREADS
 from compas_acoustics.hybrid.envelope import histogram_rays
 from compas_acoustics.hybrid.late import MIN_DELAYS
 from compas_acoustics.hybrid.late import fdn_directions
@@ -49,6 +49,7 @@ from compas_acoustics.room.pra import directivity_to_pra
 from compas_acoustics.room.pra import points_to_array
 from compas_acoustics.room.pra import source_to_pra
 from compas_acoustics.room.processes import _physical_memory
+from compas_acoustics.room.processes import usable_cores
 from compas_acoustics.room.raytracing import DURATION_RT_FACTOR
 from compas_acoustics.room.raytracing import MIN_RAYS
 from compas_acoustics.room.raytracing import DirectionalHistogram
@@ -66,6 +67,9 @@ from .pra import Mono
 __all__ = ["Binaural", "Ambisonics", "TAILS"]
 
 _HRTF_LOCK = threading.Lock()
+# Pairs rendered at once, at most (the package's choice): each filters on several threads, and more pairs at once took
+# more memory and no less time
+RENDER_THREADS = 4
 
 #: Where the decay target of the late field comes from.
 TAILS = ("reference", "ray_tracing", "eyring", "sabine", "target")
@@ -389,6 +393,8 @@ class _HybridMethod(SimulationMethod):
         from compas_acoustics.worker import jobs
 
         def rendered(item):
+            # in the pair's own thread: a context variable does not reach an executor's threads by itself
+            FILTER_THREADS.set(max(1, usable_cores() // threads))
             core = prepare(
                 item.pair,
                 item.iss,
@@ -406,8 +412,9 @@ class _HybridMethod(SimulationMethod):
             return self._response(core, item.key, item.source, item.receiver, generation)
 
         longest = max(item.duration for item in inputs)
+        threads = _pair_threads(len(inputs), int(np.ceil(longest * fs)), self.num_delays)
         rirs = {}
-        with ThreadPoolExecutor(_pair_threads(len(inputs), int(np.ceil(longest * fs)), self.num_delays)) as pool:
+        with ThreadPoolExecutor(threads) as pool:
             futures = [pool.submit(rendered, item) for item in inputs]
             try:
                 for i, (item, future) in enumerate(zip(inputs, futures)):
@@ -525,13 +532,14 @@ class _HybridMethod(SimulationMethod):
 
 
 def _pair_threads(pairs: int, samples: int, num_delays: int) -> int:
-    """The threads on which ``pairs`` pairs of ``samples`` samples render: one per pair and per core at most, and as
-    many as keep the pairs' peak memory, about 17 arrays of ``(samples, num_delays)`` each, within half the machine's.
+    """The threads on which ``pairs`` pairs of ``samples`` samples render: one per pair and per usable core,
+    at most ``RENDER_THREADS``, and as many as keep the pairs' peak memory, about 17 arrays of ``(samples, num_delays)``
+    each, within half the machine's.
 
     Estimate and half are the package's choice. The responses do not depend on the count.
     """
     peak = 17 * samples * num_delays * 8
-    return max(1, min(pairs, os.cpu_count() or 1, int(_physical_memory() // 2 // peak)))
+    return max(1, min(pairs, RENDER_THREADS, usable_cores(), int(_physical_memory() // 2 // peak)))
 
 
 _ENGINE_PARAMETERS = """

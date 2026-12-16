@@ -32,7 +32,7 @@ _PARAM_NAMES = list(PARAMETERS)
 
 CHANNEL_NOTE = "Impulse response has {} channels; analysing channel 0 only."
 
-# pyrato < 1.0 (the only one on Python 3.9) has no `parameters` module
+# pyrato < 1.0 (the only one on Python 3.10) has no `parameters` module
 _PYRATO_PARAMETERS = hasattr(pyrato, "parameters")
 _STI_SUPPORTED = _PYRATO_PARAMETERS and hasattr(pyrato.parameters, "speech_transmission_index_indirect")
 

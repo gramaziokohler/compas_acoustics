@@ -790,6 +790,31 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
+        public void AnEnergyMapSavedBeforeSurvey_ReadsWithoutErrors_AndSurveyOff(bool hidden)
+        {
+            var old = new VisualiseEnergyMapComponent();
+            old.Params.UnregisterInputParameter(old.Params.Input.Single(p => p.Name == "survey"));
+            ControlState.Assign(old.Params.Input.Single(p => p.Name == "frequency_bands"), new[] { "3" });
+            // read by position, what the last input holds would go to survey, which takes its place
+            ControlState.Assign(old.Params.Input.Single(p => p.Name == "run"), new[] { "True" });
+            if (hidden)
+                old.ShowControlPorts(false);
+            var fresh = new VisualiseEnergyMapComponent();
+            var (archive, read) = SaveThenRead(old, fresh);
+            Assert.True(read);
+            Assert.Empty(Errors(archive));
+            Assert.Equal(new[] { "3" }, ControlState.PersistentAll(fresh.ControlPort("frequency_bands")!));
+            var survey = fresh.ControlPort("survey")!;
+            Assert.DoesNotContain("True", ControlState.PersistentAll(survey));
+            Assert.Equal(new[] { "True" }, ControlState.PersistentAll(fresh.ControlPort("run")!));
+            Assert.Equal(hidden, fresh.IsHidden(survey));
+            if (!hidden)
+                Assert.Equal(ComponentSpec.Load("CA_Visualise_Energy_Map").Inputs.Select(p => p.Name), fresh.Params.Input.Select(p => p.Name));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
         public void ABilliardSavedWhenItPlayedARayField_ReadsWithTheInputsOfANewOne(bool hidden)
         {
             var old = new VisualiseBilliardComponent();

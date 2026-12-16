@@ -146,7 +146,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Equal(new[] { "source_idx", "scattering", "order", "time", "speed", "max_order", "seed" }, new VisualiseRaysComponent().ControlPorts);
             Assert.Equal(new[] { "source_idx", "receiver_idx", "order" }, new VisualiseReflectionsComponent().ControlPorts);
             Assert.Equal(new[] { "source_idx", "order", "time", "speed", "max_order" }, new VisualiseBilliardComponent().ControlPorts);
-            Assert.Equal(new[] { "frequency_bands", "source_idx", "run" }, new VisualiseEnergyMapComponent().ControlPorts);
+            Assert.Equal(new[] { "frequency_bands", "source_idx", "survey", "run" }, new VisualiseEnergyMapComponent().ControlPorts);
             Assert.Equal(new[] { "sound" }, new SourceComponent().ControlPorts);
             Assert.Equal(new[] { "category" }, new ConstructMaterialComponent().ControlPorts);
             Assert.Empty(new AcousticObjectComponent().ControlPorts);
@@ -265,6 +265,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             var map = new VisualiseEnergyMapComponent();
             Assert.Equal(new ButtonControl("run", "Run"), map.Controls.OfType<ButtonControl>().Single());
             Assert.Same(map.Controls.Last(), map.Controls.OfType<ButtonControl>().Single());
+            Assert.Equal(new ToggleControl("survey", "Survey", Default: false), map.Controls.OfType<ToggleControl>().Single(c => c.Port == "survey"));
             var band = map.Controls.OfType<DropdownControl>().Single(c => c.Port == "frequency_bands");
             Assert.Equal("Frequency bands", ControlLayout.Title(band));
             Assert.Equal(new[] { "", "0", "1", "2", "3", "4", "5", "6" }, band.Options);

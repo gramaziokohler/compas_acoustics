@@ -110,14 +110,25 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void TheComponent_TakesASurfaceAndItsSpacing_AndChoosesTheRestItself()
         {
-            // the rays, the image source order and the seed are fixed: a map has no setting a user should tune but its grid
+            // the rays, the image source order and the seed are fixed: a map has no setting a user should tune but its grid, and
+            // survey, a quick, rougher map
             var spec = ComponentSpec.Load("CA_Visualise_Energy_Map");
-            Assert.Equal(new[] { "scene", "mesh", "spacing", "source_idx", "frequency_bands", "range", "run" }, spec.Inputs.Select(p => p.Name));
+            Assert.Equal(new[] { "scene", "mesh", "spacing", "source_idx", "frequency_bands", "range", "survey", "run" }, spec.Inputs.Select(p => p.Name));
             // a fine map: the rays keep their 1 m grid, the image sources and the interpolation take the points
             Assert.Equal(0.25, spec.Inputs.Single(p => p.Name == "spacing").Default);
             Assert.Equal(new[] { "mesh", "values", "colours" }, spec.Outputs.Select(p => p.Name));
             Assert.Equal("Display", spec.Subcategory);
         }
+
+        [Theory]
+        [InlineData(false, "dB(A) 61.3 to 68.9 dB", "dB(A) 61.3 to 68.9 dB\n1200 points, 20000 rays per source")]
+        [InlineData(true, "Survey: dB(A) 61.3 to 68.9 dB", "Survey: dB(A) 61.3 to 68.9 dB\n1200 points, 20000 rays per source")]
+        public void ASurvey_SaysSo_SoThatNobodyTakesItForTheFinalMap(bool survey, string status, string full) =>
+            Assert.Equal((status, full), VisualiseEnergyMapComponent.Summary("dB(A)", 61.3, 68.9, 1200, 20000L, survey));
+
+        [Fact]
+        public void TheSummary_LeavesOutRaysTheWorkerDoesNotGive() =>
+            Assert.Equal("500 Hz 61.3 to 68.9 dB\n4 points", VisualiseEnergyMapComponent.Summary("500 Hz", 61.3, 68.9, 4, null, false).full);
 
         [Fact]
         public void TheMap_RunsOnlyOnAPress_AndSaysWhyItWaits()

@@ -2,9 +2,9 @@
 <command>`` starts ``<command> <folder> <i>`` for every ``i < n``.
 
 Exits with 0 once all of them did, and with 1, the others killed, once one failed. When its standard input closes, as
-it does however the process that started it ends, it kills them and removes the folder. A process that searches or
-traces cannot watch for that itself: pyroomacoustics holds the interpreter's lock. Only the standard library, so that it
-starts at once.
+it does however the process that started it ends, it kills them and removes the folder. A process that searches
+cannot watch for that itself: pyroomacoustics holds the interpreter's lock. Only the standard library, so that it starts
+at once.
 """
 
 import os

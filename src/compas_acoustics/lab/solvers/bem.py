@@ -36,7 +36,7 @@ Known offset (2026-10-24): where the solves converge, this BEM's s sits 0.03-0.1
 azimuth 0). The cause is not settled; treat BEM's s as up to about 0.1 low there.
 
 mesh2scattering needs Python ≥ 3.11 and is imported only inside the functions that need it, so this module imports on
-Python 3.9.
+Python 3.10.
 
 References
 ----------

@@ -354,7 +354,7 @@ def test_sti_and_g_come_from_the_worker_where_pyrato_cannot_compute_them(monkeyp
     ir = response()
     here = Analyser(ir)
     here.analyse()
-    # Rhino 8's Python 3.9: its pyrato < 1.0 has no STI and no G
+    # Python 3.10: its pyrato < 1.0 has no STI and no G
     monkeypatch.setattr(analysis, "_STI_SUPPORTED", False)
     monkeypatch.setattr(worker, "worker_python", lambda: "python3.12")
     sent = []

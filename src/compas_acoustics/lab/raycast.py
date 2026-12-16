@@ -3,7 +3,7 @@
 :class:`RayCaster` finds, for many rays at once, the first triangle each one hits. It wraps ``trimesh``'s ray
 intersector, which uses Embree (the ``embreex`` package) when it is installed; ``trimesh`` is imported when a
 :class:`RayCaster` is built, never at module level, so :mod:`compas_acoustics.lab` still imports where it is missing
-(Rhino, Python 3.9).
+(Python 3.10).
 
 Embree works in single precision (relative resolution 1.2e-7), which shapes two details. The body is shifted to the
 centre of its bounding box before it is handed over, so the coordinates Embree sees are of the order of the body's size

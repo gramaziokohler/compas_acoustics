@@ -115,6 +115,25 @@ def test_the_late_level_matches_the_pyroomacoustics_response_at_the_same_point()
     assert 10 * np.log10(np.sum(m.energy[0, 3, first:])) == pytest.approx(expected, abs=1.0)
 
 
+def test_a_survey_traces_20000_rays_and_the_full_map_its_own_count():
+    # 2400 m3 and 0.5 s: the full map takes more rays than a survey
+    scene = shoebox((20.0, 20.0, 6.0), 0.5, 0.1, [(5.0, 5.0, 1.6)])
+    assert EnergyMap.from_scene(scene, [[12, 12, 1.2]], duration=0.5, survey=True).n_rays == 20000
+    assert EnergyMap.from_scene(scene, [[12, 12, 1.2]], duration=0.5).n_rays > 20000
+
+
+def test_a_survey_of_a_small_room_is_its_full_map():
+    scene = shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)])
+    full, survey = (EnergyMap.from_scene(scene, [[4, 3, 1.2]], survey=s) for s in (False, True))
+    assert full.n_rays == survey.n_rays == 20000
+    assert np.array_equal(full.energy, survey.energy)
+
+
+def test_a_survey_takes_no_ray_count():
+    with pytest.raises(ValueError, match="survey"):
+        EnergyMap.from_scene(shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)]), [[4, 3, 1.2]], n_rays=5000, survey=True)
+
+
 def test_points_outside_the_room_are_nan_and_warn():
     scene = shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)])
     with pytest.warns(UserWarning, match="1 of 3 points"):
@@ -122,6 +141,16 @@ def test_points_outside_the_room_are_nan_and_warn():
     assert list(m.inside) == [True, True, False]
     assert np.all(np.isnan(m.spl()[2])) and np.isnan(m.spl_a()[2])
     assert np.all(np.isfinite(m.spl()[:2]))
+
+
+def test_each_point_is_tested_for_being_inside_once(monkeypatch):
+    from compas_acoustics.room.geometry import RoomGeometry
+
+    tested, real = [], RoomGeometry.is_inside
+    monkeypatch.setattr(RoomGeometry, "is_inside", lambda self, p: tested.append(tuple(np.round(p, 3))) or real(self, p))
+    points = [[3.125 + 0.25 * i, 2.125, 1.2] for i in range(4)]
+    EnergyMap.from_scene(shoebox((6.0, 5.0, 3.0), 0.3, 0.1, [(1.5, 1.5, 1.6)]), points, n_rays=1000)
+    assert [tested.count(tuple(p)) for p in points] == [1, 1, 1, 1]
 
 
 def test_two_sources_add_incoherently():

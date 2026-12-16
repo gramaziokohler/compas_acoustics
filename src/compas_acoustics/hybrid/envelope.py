@@ -41,11 +41,15 @@ from __future__ import annotations
 
 import warnings
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from functools import lru_cache
+from typing import Optional
 
 import numpy as np
 import pyfar as pf
 import scipy.fft
+
+from compas_acoustics.room.processes import usable_cores
 
 SMOOTH_MS = 100.0
 # a reference this far from the hybrid over its first 50 ms is on another scale; 6 dB, 50 ms and the onset at 1e-3
@@ -54,6 +58,9 @@ SCALE_WARN_DB = 6.0
 # the standard deviation of a direction's energy over one slot that sets the ray count of the reference and its
 # directional histogram (the package's choice); a reference given with more rays has less
 SHARE_ERROR_DB = 1.0
+
+# The threads the filters here run on; None: every usable core. Pairs rendered at once set their share.
+FILTER_THREADS: ContextVar[Optional[int]] = ContextVar("FILTER_THREADS", default=None)
 
 _TOP_BAND_HZ = 16000.0
 _N_FILT = 2**12  # reconstructing bank length; its delay is half of it
@@ -97,16 +104,22 @@ def octave_band_split(x: np.ndarray, fs: float) -> np.ndarray:
     return bands[..., 0] if x.ndim == 1 else bands
 
 
+def _filter_threads() -> int:
+    return FILTER_THREADS.get() or usable_cores()
+
+
 def _octave_bands(columns: np.ndarray, fs: float):
-    """The bands of :func:`octave_band_split` of ``columns`` (n, C), one (n, C) array at a time."""
+    """The bands of :func:`octave_band_split` of ``columns`` (n, C), one (n, C) array at a time, on
+    ``FILTER_THREADS`` threads."""
     n_fft = scipy.fft.next_fast_len(columns.shape[0] + _N_FILT - 1, real=True)
-    # workers=-1 splits the columns by the core count, which changes their rounding: the bands can differ between
-    # machines by a few 1e-16 of their peak
-    spectrum = scipy.fft.rfft(columns, n_fft, axis=0, workers=-1)
+    # the columns are split by the thread count, which changes their rounding: the bands can differ between machines by
+    # a few 1e-16 of their peak
+    workers = _filter_threads()
+    spectrum = scipy.fft.rfft(columns, n_fft, axis=0, workers=workers)
     response = _bank_response(float(fs), n_fft)
     delay = _N_FILT // 2
     for b in range(response.shape[0]):
-        yield scipy.fft.irfft(spectrum * response[b][:, np.newaxis], n_fft, axis=0, workers=-1)[delay : delay + columns.shape[0]]
+        yield scipy.fft.irfft(spectrum * response[b][:, np.newaxis], n_fft, axis=0, workers=workers)[delay : delay + columns.shape[0]]
 
 
 def _hann(fs: float, ms: float) -> np.ndarray:
@@ -125,8 +138,9 @@ def _smoothed_over_time(x: np.ndarray, window: np.ndarray) -> np.ndarray:
     """``x`` (n, K) convolved column by column with ``window``, centred and cut to ``n`` samples.
 
     The arithmetic of ``fftconvolve(x, window[:, np.newaxis], mode="same", axes=0)``, its FFT length included, on
-    all cores. The columns go in groups of eight, a multiple of the number scipy's transforms vectorise over, so each
-    column is rounded as in one call; ``workers=-1`` splits them anywhere and moves the shares by ~1e-12.
+    ``FILTER_THREADS`` threads. The columns go in groups of eight, a multiple of the number scipy's transforms vectorise
+    over, so each column is rounded as in one call; scipy's ``workers`` split them anywhere, which moves the shares by
+    ~1e-12.
     """
     n, width = x.shape[0], window.size
     n_fft = scipy.fft.next_fast_len(n + width - 1, real=True)
@@ -136,7 +150,7 @@ def _smoothed_over_time(x: np.ndarray, window: np.ndarray) -> np.ndarray:
     def smoothed(columns):
         return scipy.fft.irfft(scipy.fft.rfft(x[:, columns], n_fft, axis=0) * spectrum, n_fft, axis=0)[start : start + n]
 
-    with ThreadPoolExecutor() as pool:
+    with ThreadPoolExecutor(_filter_threads()) as pool:
         return np.concatenate(list(pool.map(smoothed, [slice(i, i + 8) for i in range(0, x.shape[1], 8)])), axis=1)
 
 

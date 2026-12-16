@@ -396,7 +396,7 @@ def measure_scattering(sample, method="geometric", preset=None, band_range=ISO_B
     - ``"geometric"`` (the default, seconds): a fast **heuristic** preview, not a wave solution
       (:mod:`compas_acoustics.lab.geometric`). It needs ``trimesh`` (ideally with the ``embreex`` backend), which the
       ``lab`` extra installs on Python ≥ 3.11 only (``pip install compas_acoustics[lab]``); ``method="kirchhoff"`` runs
-      without them (Rhino's Python 3.9 included). ``n_rays`` specular rays per source, aimed at the footprint, reflect
+      without them (Python 3.10 included). ``n_rays`` specular rays per source, aimed at the footprint, reflect
       off the rigid sample and the rigid reference (mounted in a baffle at z = 0) and are binned on a receiver
       hemisphere of ``bin_deg`` cells. ``s_max`` per source is one minus the overlap of the two energy histograms, the
       lost fraction (rays still bouncing after ``max_bounces``) counted as one more bin; the per-band ``s = s_max·(1 −

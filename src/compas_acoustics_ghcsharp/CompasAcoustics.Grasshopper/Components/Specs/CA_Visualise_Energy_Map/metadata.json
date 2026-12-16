@@ -50,6 +50,14 @@
                 "typeHintID": "interval"
             },
             {
+                "name": "survey",
+                "description": "Trace fewer rays for a quick, rougher map while you compare designs. Turn it off for the final map.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool",
+                "default": false
+            },
+            {
                 "name": "run",
                 "description": "Compute the map when true: the body's Run button, or a Button or Boolean Toggle wired here. Changing the band or the range redraws the map without a new run.",
                 "optional": true,
