@@ -1,8 +1,8 @@
 """Run compas_acoustics in a second interpreter, the worker, and call it over HTTP with protobuf payloads.
 
-For a Python 3.9 host, where the binaural and ambisonics methods, STI and G are not available. :func:`client` starts
-the worker (:mod:`.service`, in the Python >= 3.11 that :mod:`.install` creates) on first use, on a free port of
-127.0.0.1 with a random token; it stops with the session.
+For a Python 3.10 host, where the binaural and ambisonics methods, STI and G are not available, and for the Grasshopper
+plugin. :func:`client` starts the worker (:mod:`.service`, in the Python >= 3.11 that :mod:`.install` creates) on first
+use, on a free port of 127.0.0.1 with a random token; it stops with the session.
 """
 
 import atexit
