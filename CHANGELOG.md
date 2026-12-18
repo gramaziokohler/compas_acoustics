@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * `Scene.check()` and `Scene.display_in_viewer()` report and show whether the room closes, with its open edges in red.
 * The Grasshopper Scene component shows the room's volume, open edges and face count in its strip, as a table with coloured lines, draws open edges in red in the viewport and has an `open_edges` output.
-* Added `survey` to `EnergyMap.from_scene` and to the Grasshopper Visualise Energy Map component: a quick, rougher map for comparing designs, with fewer rays and each material's scattering averaged over the frequency bands.
+* Added `survey` to `EnergyMap.from_scene` and to the Grasshopper Visualise Energy Map component: a quick, rougher map for comparing designs.
+* Added `per_band_scattering` to `Mono`, `Binaural`, `Ambisonics` and `EnergyMap.from_scene`, and a Per-band scattering toggle to the Grasshopper Simulate Mono, Simulate Binaural, Simulate Ambisonics and Visualise Energy Map components, off by default: accuracy for speed where a material's scattering varies over the frequency bands. On, the rays are traced once per set of bands in which every material scatters alike, so every band scatters by its own coefficients, up to 7 times slower. Nothing changes where no material's scattering varies.
+* Simulations and energy maps warn where a material's scattering varies over the frequency bands and `per_band_scattering` is off: the rays then scatter in every band by the material's average, and reverberation times can be wrong, especially in rooms with uneven absorption. A survey does not warn.
 
 ### Changed
 
@@ -28,10 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The worker log no longer fills with broken-pipe tracebacks when Grasshopper stops waiting for a progress check during a long simulation. A simulation whose caller left before its result arrived gets one line in the log.
 * The Grasshopper Worker component's outputs take a wire again: they sat inside its body, away from its right edge.
 * The Grasshopper Acoustic Object component's strip shows the total area of every surface in a list. It used to show only the last one's.
-
-### Fixed
-
-* Fixed wrong reverberation times and levels where a material's scattering varies over the frequency bands, in `Mono`, in `Binaural` and `Ambisonics` with a ray-traced tail, and in `EnergyMap`: every band scattered by the average over the bands, so in rooms that absorb unevenly the low bands usually decayed too fast and the high ones too slowly. The rays are now traced once per set of bands in which every material scatters alike, at most seven times, which slows down large energy maps. Nothing changes where the scattering is the same in every band.
 
 ### Removed
 

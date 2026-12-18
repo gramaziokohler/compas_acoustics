@@ -193,6 +193,26 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Empty(component.RuntimeMessages(GH_RuntimeMessageLevel.Warning));
         }
 
+        [Theory]
+        [InlineData(null, null, true, true)]
+        [InlineData(null, null, false, false)]
+        [InlineData("reference", "directional", true, true)]
+        // the method traces no rays itself: the reference keeps its own setting
+        [InlineData("reference", "omni", true, false)]
+        [InlineData("eyring", null, true, false)]
+        public void PerBandScattering_GoesToTheMethodOnlyWhenOn_AndWhenItTracesRaysItself(string? tail, string? lateEnvelope, bool on, bool sent)
+        {
+            var component = new SimulateAmbisonicsComponent();
+            var access = Access(tail, referenced: tail == "reference", run: true, lateEnvelope: lateEnvelope);
+            if (on)
+                access.Items["per_band_scattering"] = true;
+            Solve(component, access);
+            var settings = Settings();
+            Assert.Equal(sent, settings.TryGetValue("per_band_scattering", out var value) && Equals(value, true));
+            Assert.Equal(sent, settings.ContainsKey("per_band_scattering"));
+            Assert.Equal(on && !sent ? 1 : 0, component.RuntimeMessages(GH_RuntimeMessageLevel.Remark).Count(m => m.StartsWith("per_band_scattering is not used")));
+        }
+
         [Fact]
         public void ATargetTailWithoutTargetRt_Warns_AndCallsNoWorker()
         {

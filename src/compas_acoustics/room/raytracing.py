@@ -26,8 +26,9 @@
 The backend of :class:`~compas_acoustics.simulation_methods.Mono` and of the hybrid methods' reference runs and
 directional histograms. With ray tracing, specular reflections up to ``max_order`` come from the image sources and the
 rest from pyroomacoustics' stochastic ray tracer, which also carries the scattered energy of every reflection. The
-tracer logs a ray's specular arrivals past its ``max_order``-th reflection, so no specular order is in both. The rays
-are traced once per set of bands in which every surface scatters alike (:func:`_scattering_jobs`).
+tracer logs a ray's specular arrivals past its ``max_order``-th reflection, so no specular order is in both. A ray
+scatters in all bands at once, by the surface's average over them; with ``per_band_scattering`` the rays are traced
+once per set of bands in which every surface scatters alike (:func:`_scattering_jobs`).
 Responses are on the package scale: spreading ``1 / (4 pi r)``, the direct sound on its geometric sample
 (pyroomacoustics spreads as ``1 / r`` and delays by half its fractional-delay kernel).
 """
@@ -230,6 +231,7 @@ def ray_traced_run(
     trace_duration: Optional[float] = None,
     earlier: Optional[RayTracedRun] = None,
     pool: Optional[Pool] = None,
+    per_band_scattering: bool = False,
 ) -> RayTracedRun:
     """Monaural responses of every source at every microphone from one image source search and one ray trace.
 
@@ -246,8 +248,10 @@ def ray_traced_run(
     the one that does both with the same ``trace_duration``. A ``duration`` past the earlier run's
     ``trace_duration`` raises.
 
-    Every band's rays scatter by its own coefficients: they are traced once per set of bands in which every surface
-    scatters alike, so once where no material's scattering varies over the bands and at most seven times.
+    The rays are traced once for all bands, and scatter in each by the surface's average over the bands, as
+    pyroomacoustics' tracer draws one direction for all. With ``per_band_scattering`` every band's rays scatter by its
+    own coefficients: they are traced once per set of bands in which every surface scatters alike, so still once where
+    no material's scattering varies over the bands and at most seven times.
 
     The rays run on every core but the ones kept free (:func:`~compas_acoustics.room.processes.usable_cores`), and the
     searches in processes where they would take long here, with the same result (:func:`_searched_and_traced`): those
@@ -272,7 +276,7 @@ def ray_traced_run(
             trace_duration = max(duration, trace_duration or 0.0)
             job = _job(room, geometry, max_order, air_absorption, air, microphones, seed, trace_duration)
             with Pool() if pool is None else nullcontext(pool) as processes:
-                lines = _searched_and_traced(room, job, True, processes)
+                lines = _searched_and_traced(room, job, True, processes, per_band_scattering)
         # Cuts what arrives after the response. Rays that ended with it stay as traced: the tail's noise depends on the
         # number of bins.
         n_bins = int(np.ceil(duration / room.rt_args["hist_bin_size"])) if trace_duration > duration else None
@@ -446,11 +450,11 @@ def _added(total: np.ndarray, part: np.ndarray) -> np.ndarray:
     return total
 
 
-def _searched_and_traced(room, job: dict, search: bool, pool: Optional[Pool] = None, mean_scattering: bool = False) -> List[List[list]]:
+def _searched_and_traced(room, job: dict, search: bool, pool: Optional[Pool] = None, per_band_scattering: bool = False) -> List[List[list]]:
     """The histograms ``[source][microphone][line]`` of every microphone of ``job`` (:func:`_tracer`): every source's
-    rays, traced here in turn (:func:`_traced`), once per set of bands that scatter alike (:func:`_scattering_jobs`),
-    or with ``mean_scattering`` once for all bands. With ``search``, which takes a ``pool``, the image sources of every
-    source of ``room`` are searched too.
+    rays, traced here in turn (:func:`_traced`), once for all bands or with ``per_band_scattering`` once per set of
+    bands that scatter alike (:func:`_scattering_jobs`). With ``search``, which takes a ``pool``, the image sources of
+    every source of ``room`` are searched too.
 
     The first source is searched here: if the others would take more than ``_PROCESS_SECONDS`` here, the processes of
     ``pool`` take them (:mod:`~compas_acoustics.room.processes`), from the last source back, while they are searched
@@ -464,7 +468,7 @@ def _searched_and_traced(room, job: dict, search: bool, pool: Optional[Pool] = N
     if n_sources == 0:
         return []
     totals = []
-    for traced_job in [job] if mean_scattering else _scattering_jobs(job):
+    for traced_job in _scattering_jobs(job) if per_band_scattering else [job]:
         # one tracer at a time: each holds every microphone's histograms
         tracer = _tracer(traced_job)
         for s in range(n_sources):
@@ -595,7 +599,7 @@ def directional_histograms(
     seed: Optional[int] = None,
     air=None,
     trace_duration: Optional[float] = None,
-    mean_scattering: bool = False,
+    per_band_scattering: bool = False,
 ) -> List[List[DirectionalHistogram]]:
     """Ray-traced energy per direction of arrival, ``[mic][source]``.
 
@@ -603,9 +607,7 @@ def directional_histograms(
     every detected ray is binned by the direction nearest its last leg. ``directions`` holds one ``(n, 3)`` array of
     unit vectors in room coordinates per microphone; the other arguments and the rays are those of
     :func:`ray_traced_run`, so the bins hold the specular orders after ``max_order``, up to ``duration`` whatever the
-    ``trace_duration``. Air absorption is applied per band over each bin's travel distance. ``mean_scattering`` traces
-    once whatever the materials, every band scattering by its surfaces' average over the bands: faster, and wrong in the
-    bands far from the average.
+    ``trace_duration``. Air absorption is applied per band over each bin's travel distance.
     """
     # from the seed to the last ray
     with pra_state():
@@ -614,5 +616,5 @@ def directional_histograms(
         )
         microphones = [(room.mic_array.R[:, m], d) for m, d in enumerate(unit)]
         job = _job(room, geometry, max_order, air_absorption, air, microphones, seed, trace_duration)
-        totals = _searched_and_traced(room, job, False, mean_scattering=mean_scattering)
+        totals = _searched_and_traced(room, job, False, per_band_scattering=per_band_scattering)
     return [[_directional_histogram(room, per_source[m], d, duration, air_absorption) for per_source in totals] for m, d in enumerate(unit)]

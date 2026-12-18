@@ -1,4 +1,6 @@
-"""Every band's rays scatter by its own coefficients, not by their average over the bands."""
+"""One trace for all bands, which scatter by their average, or with ``per_band_scattering`` every band by its own."""
+
+import warnings
 
 import numpy as np
 import pytest
@@ -40,10 +42,21 @@ def scene(scattering, ceiling_scattering="the same", directivity="omnidirectiona
     return s
 
 
-def histograms(s, **kwargs):
+def histograms(s, per_band_scattering=True, **kwargs):
     """``[mic][source]``: the rays' energy, (directions, bands, bins)."""
     found = directional_histograms(
-        RoomGeometry.from_scene(s), [source_to_pra(x) for x in s.sources], MICS, FS, DIRECTIONS, max_order=1, duration=0.4, n_rays=2000, seed=3, air_absorption=False, **kwargs
+        RoomGeometry.from_scene(s),
+        [source_to_pra(x) for x in s.sources],
+        MICS,
+        FS,
+        DIRECTIONS,
+        max_order=1,
+        duration=0.4,
+        n_rays=2000,
+        seed=3,
+        air_absorption=False,
+        per_band_scattering=per_band_scattering,
+        **kwargs,
     )
     return [[h.energy for h in row] for row in found]
 
@@ -86,6 +99,7 @@ def test_the_responses_and_the_histograms_of_one_run_hold_the_same_rays():
         seed=3,
         air_absorption=False,
         directions=DIRECTIONS,
+        per_band_scattering=True,
     )
     for m, row in enumerate(histograms(s)):
         for k, alone in enumerate(row):
@@ -101,7 +115,17 @@ def test_a_run_takes_up_the_rays_of_every_set_of_an_earlier_one(traces):
 
     def run(duration, **kwargs):
         return ray_traced_run(
-            RoomGeometry.from_scene(s), [source_to_pra(x) for x in s.sources], MICS, FS, max_order=1, duration=duration, n_rays=2000, seed=3, directions=DIRECTIONS, **kwargs
+            RoomGeometry.from_scene(s),
+            [source_to_pra(x) for x in s.sources],
+            MICS,
+            FS,
+            max_order=1,
+            duration=duration,
+            n_rays=2000,
+            seed=3,
+            directions=DIRECTIONS,
+            per_band_scattering=True,
+            **kwargs,
         )
 
     alone, shorter = run(0.6, trace_duration=1.0), run(0.3, trace_duration=1.0)
@@ -160,16 +184,75 @@ def test_a_cancelled_run_traces_no_further_set(monkeypatch):
 def test_a_low_band_that_scatters_little_decays_longer_than_a_high_one_that_scatters_much():
     """Against an energy-conserving ray tracer of shoeboxes that scatters every band by its own coefficient (200000
     rays, two seeds): a T20 of 4.8, 1.2 and 0.6 s. With the coefficients' average every band reads about 1 s."""
-    (ir,) = scene(RISING, sources=1).simulate(Mono(n_rays=200_000, duration=4.0, air_absorption=False, seed=1)).values()
+    (ir,) = scene(RISING, sources=1).simulate(Mono(n_rays=200_000, duration=4.0, air_absorption=False, seed=1, per_band_scattering=True)).values()
     t20 = np.asarray(Analyser(ir).reverberation_times()["T20"], dtype=float)
     assert t20[[0, 3, 5]] == pytest.approx([4.83, 1.21, 0.61], rel=0.3)
 
 
-def test_a_survey_traces_once_with_the_average_and_the_full_map_once_per_set(traces):
+def average_warnings(run):
+    """``run()``'s result and its warnings of the averaged scattering."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = run()
+    return result, [str(w.message) for w in caught if "per_band_scattering" in str(w.message)]
+
+
+def mapped(s, **kwargs):
+    return EnergyMap.from_scene(s, MICS.T, duration=0.4, **kwargs)
+
+
+MONO = dict(image_source_order=1, n_rays=2000, duration=0.4)
+
+
+def test_by_default_the_rays_are_traced_once_whatever_the_scattering(traces):
     s = scene(RISING, sources=1)
-    survey = EnergyMap.from_scene(s, MICS.T, duration=0.4, survey=True)
-    assert len(traces) == 1
+    histograms(s, per_band_scattering=False)
+    ray_traced_run(RoomGeometry.from_scene(s), [source_to_pra(x) for x in s.sources], MICS, FS, max_order=1, duration=0.4, n_rays=2000, seed=3)
+    s.simulate(Mono(**MONO))
+    mapped(s)
+    assert [source for source, _ in traces] == [0] * 4
+
+
+def test_mono_and_the_energy_map_trace_per_set_of_bands_on_request(traces):
+    s = scene(RISING, sources=1)
+    (averaged,), (own,) = (s.simulate(Mono(**MONO, per_band_scattering=on)).values() for on in (False, True))
+    assert len(traces) == 1 + 5
+    assert (averaged.generation["per_band_scattering"], own.generation["per_band_scattering"]) == (False, True)
+    assert not np.array_equal(averaged.ir, own.ir)
     traces.clear()
-    full = EnergyMap.from_scene(s, MICS.T, duration=0.4, n_rays=20000)
-    assert len(traces) == 5
-    assert survey.n_rays == full.n_rays and not np.array_equal(survey.energy, full.energy)
+    averaged, own = (mapped(s, per_band_scattering=on) for on in (False, True))
+    assert len(traces) == 1 + 5
+    assert averaged.n_rays == own.n_rays and not np.array_equal(averaged.energy, own.energy)
+
+
+@pytest.mark.parametrize("run", [lambda s, **k: s.simulate(Mono(**MONO, **k)), mapped], ids=["mono", "energy map"])
+def test_averaged_scattering_warns_and_names_the_materials(run):
+    _, (message,) = average_warnings(lambda: run(scene(RISING, 0.3, sources=1)))
+    assert message == (
+        "'wall' scatters differently in each frequency band, but this simulation uses its average for all of them. Reverberation times can be "
+        "wrong, especially in rooms with uneven absorption. For accurate results, set per_band_scattering=True (up to 7 times slower)."
+    )
+    _, (message,) = average_warnings(lambda: run(scene(RISING, RISING[::-1], sources=1)))
+    assert message.startswith("'wall' and 'ceiling' scatter differently in each frequency band, but this simulation uses their average for all of them.")
+    for s, settings in ((scene(0.3, 0.1, sources=1), {}), (scene(None, sources=1), {}), (scene(RISING, sources=1), {"per_band_scattering": True})):
+        assert average_warnings(lambda: run(s, **settings))[1] == []
+
+
+def test_responses_made_longer_warn_once_of_the_averaged_scattering(traces):
+    """The rays are traced once for both lengths."""
+    run = average_warnings(lambda: scene(RISING, sources=1).simulate(Mono(n_rays=20_000)))
+    assert len(traces) == 1 and len(run[1]) == 1
+
+
+def test_image_sources_alone_neither_warn_nor_take_the_option():
+    assert average_warnings(lambda: scene(RISING, sources=1).simulate(Mono(1, ray_tracing=False)))[1] == []
+    with pytest.raises(ValueError, match="per_band_scattering"):
+        Mono(ray_tracing=False, per_band_scattering=True)
+
+
+def test_a_survey_traces_once_without_a_warning_and_refuses_the_option(traces):
+    s = scene(RISING, sources=1)
+    assert average_warnings(lambda: mapped(s, survey=True))[1] == []
+    assert len(traces) == 1
+    with pytest.raises(ValueError, match="survey"):
+        mapped(s, survey=True, per_band_scattering=True)

@@ -27,6 +27,7 @@ namespace CompasAcoustics.Grasshopper
         public override IReadOnlyList<Control> Controls { get; } = new Control[]
         {
             IsmOrder,
+            PerBandScattering,
             new ButtonControl("run", "Run"),
         };
 
@@ -41,9 +42,11 @@ namespace CompasAcoustics.Grasshopper
         /// <summary>
         /// A definition saved before: an n_rays input holding 20000, the port's former default, reads empty (the count from
         /// the room's volume); the former absorb_air and energy_thres inputs, between n_rays and duration, are read and
-        /// dropped, so the inputs after them keep their values.
+        /// dropped, so the inputs after them keep their values. One saved before per_band_scattering reads with it off.
         /// </summary>
-        public override bool Read(GH_IReader reader)
+        public override bool Read(GH_IReader reader) => ReadBefore(reader, new[] { "per_band_scattering" }, ReadFormer);
+
+        private bool ReadFormer(GH_IReader reader)
         {
             SavedWithoutAir = SavedBoolean(reader, "absorb_air") == false
                 || (reader.ItemExists("control_value_absorb_air") && string.Equals(reader.GetString("control_value_absorb_air"), "false", StringComparison.OrdinalIgnoreCase));
@@ -82,7 +85,7 @@ namespace CompasAcoustics.Grasshopper
             var rayTracing = Value<bool>(access, "ray_tracing") ?? true;
             var seed = Value<int>(access, "seed");
             var settings = SimulationSettings.Mono(Value<int>(access, "ism_order"), rayTracing, Value<int>(access, "n_rays"),
-                Value<double>(access, "duration"), seed, out var ignored);
+                Value<double>(access, "duration"), seed, Value<bool>(access, "per_band_scattering") == true, out var ignored);
             if (ignored.Length > 0)
                 Remark($"Ray tracing is off, so {string.Join(", ", ignored)} are not used.");
             if (SavedWithoutAir)

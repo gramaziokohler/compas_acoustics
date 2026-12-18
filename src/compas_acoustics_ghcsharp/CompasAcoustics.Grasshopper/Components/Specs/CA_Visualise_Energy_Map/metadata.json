@@ -51,7 +51,15 @@
             },
             {
                 "name": "survey",
-                "description": "Trace fewer rays, with each material's scattering averaged over the frequency bands, for a quick, rougher map while you compare designs. Turn it off for the final map.",
+                "description": "Trace fewer rays for a quick, rougher map while you compare designs. Turn it off for the final map.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool",
+                "default": false
+            },
+            {
+                "name": "per_band_scattering",
+                "description": "Accuracy for speed where a material's scattering differs between the frequency bands. Off: every band's rays scatter by the material's average over the bands, and the component warns. On: every band scatters by its own value, up to 7 times slower. No difference where no material's scattering differs between the bands. Not used in a survey.",
                 "optional": true,
                 "scriptParamAccess": 0,
                 "typeHintID": "bool",

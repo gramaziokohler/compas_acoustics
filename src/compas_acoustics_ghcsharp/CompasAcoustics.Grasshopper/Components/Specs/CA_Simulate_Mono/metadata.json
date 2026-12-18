@@ -97,6 +97,14 @@
                 "default": 42
             },
             {
+                "name": "per_band_scattering",
+                "description": "Accuracy for speed where a material's scattering differs between the frequency bands. Off: every band's rays scatter by the material's average over the bands, and the component warns. On: every band scatters by its own value, up to 7 times slower. No difference where no material's scattering differs between the bands. Ray tracing only.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool",
+                "default": false
+            },
+            {
                 "name": "run",
                 "description": "Simulate when true: the body's Run button, or a Button or Boolean Toggle wired here. Until then the component passes on the responses of the last run.",
                 "optional": true,

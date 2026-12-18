@@ -129,7 +129,7 @@ namespace CompasAcoustics.Grasshopper.Tests
         public void SimulateMono_HasTheHybridsBody_AndRayTracingAsAnInput()
         {
             var mono = new SimulateMonoComponent();
-            Assert.Equal(new Control[] { SimulateMonoComponent.IsmOrder, new ButtonControl("run", "Run") }, mono.Controls);
+            Assert.Equal(new Control[] { SimulateMonoComponent.IsmOrder, SimulateComponent.PerBandScattering, new ButtonControl("run", "Run") }, mono.Controls);
             Assert.DoesNotContain("absorb_air", ComponentSpec.Load("CA_Simulate_Mono").Inputs.Select(p => p.Name));
             mono.ShowControlPorts(false);
             Assert.Contains("ray_tracing", mono.Params.Input.Select(p => p.Name));
@@ -138,15 +138,15 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void TheControlPorts_FollowTheBody()
         {
-            Assert.Equal(new[] { "ism_order", "run" }, new SimulateMonoComponent().ControlPorts);
-            Assert.Equal(new[] { "ism_order", "tail", "diffraction", "late_envelope", "hrtf", "run" }, new SimulateBinauralComponent().ControlPorts);
-            Assert.Equal(new[] { "ism_order", "tail", "diffraction", "late_envelope", "run" }, new SimulateAmbisonicsComponent().ControlPorts);
+            Assert.Equal(new[] { "ism_order", "per_band_scattering", "run" }, new SimulateMonoComponent().ControlPorts);
+            Assert.Equal(new[] { "ism_order", "tail", "diffraction", "late_envelope", "per_band_scattering", "hrtf", "run" }, new SimulateBinauralComponent().ControlPorts);
+            Assert.Equal(new[] { "ism_order", "tail", "diffraction", "late_envelope", "per_band_scattering", "run" }, new SimulateAmbisonicsComponent().ControlPorts);
             Assert.Empty(new RoomSceneComponent().ControlPorts);
             Assert.Equal(new[] { "source_idx", "receiver_idx", "sound" }, new AuraliseComponent().ControlPorts);
             Assert.Equal(new[] { "source_idx", "scattering", "order", "time", "speed", "max_order", "seed" }, new VisualiseRaysComponent().ControlPorts);
             Assert.Equal(new[] { "source_idx", "receiver_idx", "order" }, new VisualiseReflectionsComponent().ControlPorts);
             Assert.Equal(new[] { "source_idx", "order", "time", "speed", "max_order" }, new VisualiseBilliardComponent().ControlPorts);
-            Assert.Equal(new[] { "frequency_bands", "source_idx", "survey", "run" }, new VisualiseEnergyMapComponent().ControlPorts);
+            Assert.Equal(new[] { "frequency_bands", "source_idx", "survey", "per_band_scattering", "run" }, new VisualiseEnergyMapComponent().ControlPorts);
             Assert.Equal(new[] { "sound" }, new SourceComponent().ControlPorts);
             Assert.Equal(new[] { "category" }, new ConstructMaterialComponent().ControlPorts);
             Assert.Empty(new AcousticObjectComponent().ControlPorts);
@@ -227,9 +227,9 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void TheHybridBodies_StartWithTheOrders_ThenTheTail()
         {
-            Assert.Equal(new[] { "ism_order", "sh_order", "tail", "diffraction", "late_envelope", "run" },
+            Assert.Equal(new[] { "ism_order", "sh_order", "tail", "diffraction", "late_envelope", "per_band_scattering", "run" },
                 new SimulateAmbisonicsComponent().Controls.Select(c => c.Port));
-            Assert.Equal(new[] { "ism_order", "tail", "diffraction", "late_envelope", "hrtf", "run" },
+            Assert.Equal(new[] { "ism_order", "tail", "diffraction", "late_envelope", "per_band_scattering", "hrtf", "run" },
                 new SimulateBinauralComponent().Controls.Select(c => c.Port));
         }
 
@@ -242,7 +242,8 @@ namespace CompasAcoustics.Grasshopper.Tests
             RectangleF Of(string port) => boxes.Single(b => b.Control.Port == port).Bounds;
             // Late envelope is a dropdown below Diffraction, as Diffraction is below Tail; then the toggle, HRTF..., Run
             Assert.Equal(Of("diffraction").Top - Of("tail").Bottom, Of("late_envelope").Top - Of("diffraction").Bottom, 3);
-            Assert.Equal(ControlLayout.ButtonGap, Of("hrtf").Top - Of("late_envelope").Bottom, 3);
+            Assert.Equal(ControlLayout.ButtonGap, Of("per_band_scattering").Top - Of("late_envelope").Bottom, 3);
+            Assert.Equal(ControlLayout.ButtonGap, Of("hrtf").Top - Of("per_band_scattering").Bottom, 3);
             Assert.Equal(ControlLayout.ButtonGap, Of("run").Top - Of("hrtf").Bottom, 3);
         }
 
@@ -266,6 +267,21 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Equal(new ButtonControl("run", "Run"), map.Controls.OfType<ButtonControl>().Single());
             Assert.Same(map.Controls.Last(), map.Controls.OfType<ButtonControl>().Single());
             Assert.Equal(new ToggleControl("survey", "Survey", Default: false), map.Controls.OfType<ToggleControl>().Single(c => c.Port == "survey"));
+            // accuracy for speed, off until chosen, on every component that traces rays for a result
+            var perBand = new ToggleControl("per_band_scattering", "Per-band scattering", Default: false);
+            Assert.Equal(perBand, SimulateComponent.PerBandScattering);
+            var tracing = new (ComponentBase component, string key)[]
+            {
+                (map, "CA_Visualise_Energy_Map"), (new SimulateMonoComponent(), "CA_Simulate_Mono"),
+                (new SimulateBinauralComponent(), "CA_Simulate_Binaural"), (new SimulateAmbisonicsComponent(), "CA_Simulate_Ambisonics"),
+            };
+            foreach (var (component, key) in tracing)
+            {
+                Assert.Equal(perBand, component.Controls.OfType<ToggleControl>().Single(c => c.Port == "per_band_scattering"));
+                var port = ComponentSpec.Load(key).Inputs.Single(p => p.Name == "per_band_scattering");
+                Assert.Equal(false, port.Default);
+                Assert.Contains("up to 7 times slower", port.Description);
+            }
             var band = map.Controls.OfType<DropdownControl>().Single(c => c.Port == "frequency_bands");
             Assert.Equal("Frequency bands", ControlLayout.Title(band));
             Assert.Equal(new[] { "", "0", "1", "2", "3", "4", "5", "6" }, band.Options);

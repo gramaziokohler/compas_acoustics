@@ -576,15 +576,18 @@ def ray_field(scene, source_index=None, n_rays=500, max_order=10, direction=None
     return {"field": field, "shown": shown, "seed": seed, "warnings": messages}
 
 
-def energy_map(scene, points, source_index=None, survey=False):
+def energy_map(scene, points, source_index=None, survey=False, per_band_scattering=False):
     """``{"spl": [[dB per band] per point], "spl_a": [dB(A) per point], "n_rays": int, "warnings": [str]}`` over
     ``points``, as Visualise Energy Map colours it; NaN outside the room.
 
     The settings are fixed so that the same scene gives the same map: image sources up to order 1, the rays of
     :func:`compas_acoustics.energy_map.map_rays`, or fewer for a quick, rougher ``survey``, seeded with 42.
+    ``per_band_scattering`` as in :meth:`compas_acoustics.EnergyMap.from_scene`.
     """
     with _user_warnings() as messages:
-        result = EnergyMap.from_scene(scene, points, source_index=None if source_index is None else int(source_index), seed=True, survey=bool(survey))
+        result = EnergyMap.from_scene(
+            scene, points, source_index=None if source_index is None else int(source_index), seed=True, survey=bool(survey), per_band_scattering=bool(per_band_scattering)
+        )
     return {
         "spl": result.spl().tolist(),
         "spl_a": result.spl_a().tolist(),

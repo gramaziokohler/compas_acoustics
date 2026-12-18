@@ -68,6 +68,21 @@ def _warn_if_the_search_is_slow(geometry, order: int, n_receivers: int) -> None:
         )
 
 
+def _warn_if_scattering_is_averaged(geometry) -> None:
+    """Warn where a trace without ``per_band_scattering`` scatters a band by other than its own coefficients."""
+    varying = [f"'{name}'" for name, m in geometry.materials.items() if m.scattering is not None and np.ptp(m.scattering) > 0.0]
+    if varying:
+        named = varying[:3] + [f"{len(varying) - 3} more"] if len(varying) > 3 else varying
+        names = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
+        scatter, their = ("scatters", "its") if len(varying) == 1 else ("scatter", "their")
+        warnings.warn(
+            f"{names} {scatter} differently in each frequency band, but this simulation uses {their} average for all of them. Reverberation times "
+            "can be wrong, especially in rooms with uneven absorption. For accurate results, set per_band_scattering=True (up to 7 times slower).",
+            UserWarning,
+            stacklevel=3,
+        )
+
+
 @dataclass
 class SimulationContext:
     """What every method sees, built once per :meth:`Scene.simulate`."""
