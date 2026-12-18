@@ -80,7 +80,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             var mono = new SimulateMonoComponent();
             Assert.Equal(new System.Guid("afb77a6d-dd01-5224-9ee0-70972dcbdbcf"), mono.ComponentGuid);
             Assert.Equal(("Simulate Mono", "SimMono"), (mono.Name, mono.NickName));
-            Assert.Equal(new[] { "scene", "ism_order", "ray_tracing", "n_rays", "duration", "seed", "run" },
+            Assert.Equal(new[] { "scene", "ism_order", "ray_tracing", "n_rays", "duration", "seed", "per_band_scattering", "run" },
                 mono.Params.Input.Select(p => p.Name));
             Assert.Equal(new[] { "irs" }, mono.Params.Output.Select(p => p.Name));
             var (archive, read) = SaveThenRead(new SimulateMonoComponent(), new SimulateMonoComponent());
@@ -264,7 +264,7 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Empty(Errors(back));
             Assert.Equal(new[] { "scene", "ray_tracing", "n_rays", "duration", "seed" }, fresh.Params.Input.Select(p => p.Name));
             Assert.Equal(false, ControlState.Persistent(fresh.Params.Input.Single(p => p.Name == "ray_tracing")));
-            Assert.Equal(new[] { "ism_order", "run" }, fresh.ControlPorts.Where(n => fresh.Params.Input.All(p => p.Name != n)));
+            Assert.Equal(new[] { "ism_order", "per_band_scattering", "run" }, fresh.ControlPorts.Where(n => fresh.Params.Input.All(p => p.Name != n)));
             Assert.True(fresh.SavedWithoutAir);
         }
 
@@ -793,7 +793,8 @@ namespace CompasAcoustics.Grasshopper.Tests
         public void AnEnergyMapSavedBeforeSurvey_ReadsWithoutErrors_AndSurveyOff(bool hidden)
         {
             var old = new VisualiseEnergyMapComponent();
-            old.Params.UnregisterInputParameter(old.Params.Input.Single(p => p.Name == "survey"));
+            foreach (var later in new[] { "survey", "per_band_scattering" })
+                old.Params.UnregisterInputParameter(old.Params.Input.Single(p => p.Name == later));
             ControlState.Assign(old.Params.Input.Single(p => p.Name == "frequency_bands"), new[] { "3" });
             // read by position, what the last input holds would go to survey, which takes its place
             ControlState.Assign(old.Params.Input.Single(p => p.Name == "run"), new[] { "True" });
@@ -810,6 +811,44 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Equal(hidden, fresh.IsHidden(survey));
             if (!hidden)
                 Assert.Equal(ComponentSpec.Load("CA_Visualise_Energy_Map").Inputs.Select(p => p.Name), fresh.Params.Input.Select(p => p.Name));
+        }
+
+        private static ComponentBase Tracing(string key) => key switch
+        {
+            "CA_Simulate_Mono" => new SimulateMonoComponent(),
+            "CA_Simulate_Binaural" => new SimulateBinauralComponent(),
+            "CA_Simulate_Ambisonics" => new SimulateAmbisonicsComponent(),
+            _ => new VisualiseEnergyMapComponent(),
+        };
+
+        [Theory]
+        [InlineData("CA_Simulate_Mono", false)]
+        [InlineData("CA_Simulate_Mono", true)]
+        [InlineData("CA_Simulate_Binaural", false)]
+        [InlineData("CA_Simulate_Binaural", true)]
+        [InlineData("CA_Simulate_Ambisonics", false)]
+        [InlineData("CA_Simulate_Ambisonics", true)]
+        [InlineData("CA_Visualise_Energy_Map", false)]
+        [InlineData("CA_Visualise_Energy_Map", true)]
+        public void ADefinitionSavedBeforePerBandScattering_ReadsWithoutErrors_AndItOff(string key, bool hidden)
+        {
+            var old = Tracing(key);
+            old.Params.UnregisterInputParameter(old.Params.Input.Single(p => p.Name == "per_band_scattering"));
+            // read by position, what the inputs after it hold would move one place up
+            ControlState.Assign(old.Params.Input.Single(p => p.Name == "run"), new[] { "True" });
+            if (hidden)
+                old.ShowControlPorts(false);
+            var fresh = Tracing(key);
+            var (archive, read) = SaveThenRead(old, fresh);
+            Assert.True(read);
+            Assert.Empty(Errors(archive));
+            var perBand = fresh.ControlPort("per_band_scattering")!;
+            Assert.DoesNotContain("True", ControlState.PersistentAll(perBand));
+            Assert.Equal(new[] { "True" }, ControlState.PersistentAll(fresh.ControlPort("run")!));
+            Assert.Equal(hidden, fresh.IsHidden(perBand));
+            Assert.Equal(hidden, fresh.IsHidden(fresh.ControlPort("run")!));
+            if (!hidden)
+                Assert.Equal(ComponentSpec.Load(key).Inputs.Select(p => p.Name), fresh.Params.Input.Select(p => p.Name));
         }
 
         [Theory]

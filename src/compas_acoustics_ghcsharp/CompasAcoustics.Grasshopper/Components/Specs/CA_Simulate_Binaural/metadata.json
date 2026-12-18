@@ -118,6 +118,14 @@
                 "default": 42
             },
             {
+                "name": "per_band_scattering",
+                "description": "Accuracy for speed where a material's scattering differs between the frequency bands. Off: every band's rays scatter by the material's average over the bands, and the component warns. On: every band scatters by its own value, up to 7 times slower. No difference where no material's scattering differs between the bands. Not used where the method traces no rays itself (see n_rays): set it on Simulate Mono for a connected reference.",
+                "optional": true,
+                "scriptParamAccess": 0,
+                "typeHintID": "bool",
+                "default": false
+            },
+            {
                 "name": "hrtf",
                 "description": "HRTF set as a .sofa file: choose one with the HRTF... button, or connect a File Path, which takes precedence. Empty: Neumann KU 100.",
                 "optional": true,

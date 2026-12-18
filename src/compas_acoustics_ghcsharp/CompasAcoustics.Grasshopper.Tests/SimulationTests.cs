@@ -11,7 +11,7 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void Mono_LeavesUnsetInputsOut_AndAlwaysAbsorbsInAir()
         {
-            var settings = SimulationSettings.Mono(null, true, null, null, 7, out var ignored);
+            var settings = SimulationSettings.Mono(null, true, null, null, 7, false, out var ignored);
             Assert.Equal(new Dictionary<string, object?> { ["ray_tracing"] = true, ["air_absorption"] = true, ["seed"] = 7L }, settings);
             Assert.Empty(ignored);
         }
@@ -19,7 +19,7 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void Mono_PassesGivenInputsUnderTheMethodsNames()
         {
-            var settings = SimulationSettings.Mono(2, true, 1000, 1.5, 3, out _);
+            var settings = SimulationSettings.Mono(2, true, 1000, 1.5, 3, false, out _);
             Assert.Equal(2L, settings["image_source_order"]);
             Assert.Equal(1000L, settings["n_rays"]);
             Assert.Equal(true, settings["air_absorption"]);
@@ -31,16 +31,27 @@ namespace CompasAcoustics.Grasshopper.Tests
         [Fact]
         public void Mono_WithoutRayTracing_DropsTheRayInputsAndNamesThem()
         {
-            var settings = SimulationSettings.Mono(1, false, 500, null, 3, out var ignored);
+            var settings = SimulationSettings.Mono(1, false, 500, null, 3, false, out var ignored);
             Assert.Equal(new[] { "n_rays", "seed" }, ignored);
             Assert.False(settings.ContainsKey("n_rays") || settings.ContainsKey("seed"));
             Assert.Equal(false, settings["ray_tracing"]);
         }
 
         [Fact]
+        public void Mono_PerBandScattering_GoesToTheMethodWhenOn_AndRestsWithoutRayTracing()
+        {
+            Assert.False(SimulationSettings.Mono(null, true, null, null, null, false, out _).ContainsKey("per_band_scattering"));
+            Assert.Equal(true, SimulationSettings.Mono(null, true, null, null, null, true, out var none)["per_band_scattering"]);
+            Assert.Empty(none);
+            var settings = SimulationSettings.Mono(null, false, null, null, null, true, out var ignored);
+            Assert.Equal(new[] { "per_band_scattering" }, ignored);
+            Assert.False(settings.ContainsKey("per_band_scattering"));
+        }
+
+        [Fact]
         public void Mono_WithoutASeed_LeavesItToTheMethod()
         {
-            Assert.False(SimulationSettings.Mono(null, true, null, null, null, out _).ContainsKey("seed"));
+            Assert.False(SimulationSettings.Mono(null, true, null, null, null, false, out _).ContainsKey("seed"));
         }
     }
 

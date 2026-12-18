@@ -483,25 +483,22 @@ namespace CompasAcoustics.Grasshopper
             new DropdownControl("frequency_bands", new[] { "", "0", "1", "2", "3", "4", "5", "6" }, "", new[] { "Full (A-weighted)" }.Concat(Bands).ToArray()),
             SceneIndices.SourceDropdown,
             new ToggleControl("survey", "Survey", Default: false),
+            SimulateComponent.PerBandScattering,
             new ButtonControl("run", "Run"),
         };
 
+        /// <summary>A definition saved before survey or per_band_scattering reads with them off.</summary>
+        public override bool Read(GH_IReader reader) => ReadBefore(reader, new[] { "survey", "per_band_scattering" }, base.Read);
+
         /// <summary>
-        /// A definition saved before survey: the input is set aside while Grasshopper reads the saved ones by position, and
-        /// takes its place after it, off, hidden when the definition saved its control inputs hidden.
+        /// The worker's settings of a map. A survey is rough by choice and traces once: perBand scattering rests with it.
         /// </summary>
-        public override bool Read(GH_IReader reader)
+        public static Dictionary<string, object?> Settings(int? source, bool survey, bool perBandScattering) => new()
         {
-            if (SavedControlPort(reader, "survey") || Params.Input.Find(p => p.Name == "survey") is not { } survey)
-                return base.Read(reader);
-            Params.UnregisterInputParameter(survey, false);
-            var read = base.Read(reader);
-            var run = Params.Input.FindIndex(p => p.Name == "run");
-            Params.RegisterInputParam(survey, run < 0 ? Params.Input.Count : run);
-            Params.OnParametersChanged();
-            HideNewControlPortsAsRead(new[] { "survey" });
-            return read;
-        }
+            ["source_index"] = source is int s ? (long)s : null,
+            ["survey"] = survey,
+            ["per_band_scattering"] = perBandScattering && !survey,
+        };
 
         /// <summary>
         /// Why the map waits, while it does: it runs only on a press, since it takes seconds and shares the worker with the
@@ -571,7 +568,10 @@ namespace CompasAcoustics.Grasshopper
             var centres = EnergyMapColours.FaceCentres(corners, faceCorners);
             // the image source order, the rays and their seed are the worker's: the same scene gives the same map
             var survey = Value<bool>(access, "survey") == true;
-            var kwargs = new Dictionary<string, object?> { ["source_index"] = Value<int>(access, "source_idx") is int s ? (long)s : null, ["survey"] = survey };
+            var perBand = Value<bool>(access, "per_band_scattering") == true;
+            if (survey && perBand)
+                Remark("per_band_scattering is not used in a survey: turn Survey off for it.");
+            var kwargs = Settings(Value<int>(access, "source_idx"), survey, perBand);
             var points = centres.Select(c => (object?)MeshConversion.Xyz(c)).ToList();
             // the mesh travels with its result: while a changed mesh runs, the last map is drawn on the mesh it was made for
             var pressed = Value<bool>(access, "run") == true || Pressed("run");

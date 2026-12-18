@@ -101,6 +101,26 @@ namespace CompasAcoustics.Grasshopper
         }
 
         /// <summary>
+        /// A read (<paramref name="read"/>) of a definition that may be from before the control inputs <paramref name="names"/>:
+        /// those it did not save are set aside while Grasshopper reads the saved ones by position, and take their place after
+        /// it, unset, hidden when the definition saved its control inputs hidden.
+        /// </summary>
+        protected bool ReadBefore(GH_IReader reader, IEnumerable<string> names, Func<GH_IReader, bool> read)
+        {
+            var added = names.Where(n => !SavedControlPort(reader, n)).Select(n => Params.Input.Find(p => p.Name == n)).OfType<IGH_Param>().ToList();
+            foreach (var port in added)
+                Params.UnregisterInputParameter(port, false);
+            var done = read(reader);
+            if (added.Count == 0)
+                return done;
+            foreach (var port in added)
+                Params.RegisterInputParam(port, Params.Input.Count(p => SpecIndex(p.Name) >= 0 && SpecIndex(p.Name) < SpecIndex(port.Name)));
+            Params.OnParametersChanged();
+            HideNewControlPortsAsRead(added.Select(p => p.Name));
+            return done;
+        }
+
+        /// <summary>
         /// After a read of an old layout that set inputs aside and put them back shown: hide those the body sets, unwired, when
         /// the definition saved its control inputs hidden.
         /// </summary>

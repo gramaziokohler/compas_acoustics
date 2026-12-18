@@ -23,9 +23,12 @@ namespace CompasAcoustics.Grasshopper
         /// <summary>
         /// A late_envelope input that holds a boolean reads as a mode: true as directional, false as off. The former normalize
         /// input, saved before hrtf (before run, without one), is read and dropped, so the inputs after it keep their values.
-        /// A definition saved before the target_rt input reads without it, and the input comes back after reference.
+        /// A definition saved before the target_rt input reads without it, and the input comes back after reference. One
+        /// saved before per_band_scattering reads with it off.
         /// </summary>
-        public override bool Read(GH_IReader reader)
+        public override bool Read(GH_IReader reader) => ReadBefore(reader, new[] { "per_band_scattering" }, ReadFormer);
+
+        private bool ReadFormer(GH_IReader reader)
         {
             // Grasshopper reads the saved inputs by position: an input the definition did not save must not take a place
             var target = SavedInput(reader, "target_rt") ? null : Params.Input.Find(p => p.Name == "target_rt");
@@ -82,12 +85,13 @@ namespace CompasAcoustics.Grasshopper
 
         public override float MinBodyWidth => SharedBodyWidth;
 
-        /// <summary>ISM order, the method's own controls, Tail, Diffraction, Late envelope, the method's own buttons, Run.</summary>
+        /// <summary>ISM order, the method's own controls, Tail, Diffraction, Late envelope, Per-band scattering, the method's own buttons, Run.</summary>
         public override IReadOnlyList<Control> Controls => _controls ??= new Control[] { SimulateMonoComponent.IsmOrder }
             .Concat(MethodControls)
             .Append(new DropdownControl("tail", HybridRun.Tails))
             .Append(new DropdownControl("diffraction", HybridRun.Diffraction))
             .Append(new DropdownControl("late_envelope", HybridRun.LateEnvelopes))
+            .Append(PerBandScattering)
             .Concat(MethodButtons)
             .Append(new ButtonControl("run", "Run"))
             .ToList();
@@ -189,6 +193,13 @@ namespace CompasAcoustics.Grasshopper
                     settings["n_rays"] = (long)rays;
                 else
                     Remark("n_rays is not used: the method traces no rays itself (an Eyring, Sabine or target tail, or a given reference without a directional late envelope). Set the reference's rays on Simulate Mono.");
+            }
+            if (Value<bool>(access, "per_band_scattering") == true)
+            {
+                if (HybridRun.TracesRays(tail, Text(access, "late_envelope")))
+                    settings["per_band_scattering"] = true;
+                else
+                    Remark("per_band_scattering is not used: the method traces no rays itself (an Eyring, Sabine or target tail, or a given reference without a directional late envelope). Set the reference's on Simulate Mono.");
             }
             Simulate(access, scene, Request(scene, settings, refs));
         }

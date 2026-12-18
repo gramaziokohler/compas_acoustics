@@ -867,6 +867,37 @@ def test_n_rays_without_a_trace_of_the_methods_own_is_refused(settings):
         Ambisonics(n_rays=2500, **settings)
 
 
+@pytest.mark.parametrize("on", [False, True])
+def test_per_band_scattering_sets_every_trace_the_method_makes_itself(monkeypatch, on):
+    """Each such trace warns where it averages; a given reference keeps its own setting."""
+    import compas_acoustics.room.raytracing as raytracing
+
+    traced, real = [], raytracing._traced
+    monkeypatch.setattr(raytracing, "_traced", lambda *args: traced.append(1) or real(*args))
+    # two sets of bands
+    varying = AcousticMaterial("varying", 0.2, [0.1] * 3 + [0.4] * 4)
+
+    def simulated(method):
+        traced.clear()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            (ir,) = make(materials=varying).simulate(method).values()
+        assert ir.generation["per_band_scattering"] is on
+        return len(traced), len([w for w in caught if "per_band_scattering" in str(w.message)])
+
+    own = dict(sh_order=1, n_rays=2000, per_band_scattering=on, **FAST)
+    assert simulated(Ambisonics(**own)) == ((2, 0) if on else (1, 1))
+    reference = Mono(n_rays=2000, duration=0.5, seed=1, per_band_scattering=True)
+    assert simulated(Ambisonics(reference, late_envelope="directional", **own)) == ((4, 0) if on else (3, 1))
+    assert Binaural(per_band_scattering=on).per_band_scattering is on
+
+
+@pytest.mark.parametrize("settings", [dict(tail="eyring"), dict(reference={}, late_envelope="omni"), dict(reference={}, late_envelope=False)])
+def test_per_band_scattering_without_a_trace_of_the_methods_own_is_refused(settings):
+    with pytest.raises(ValueError, match="per_band_scattering"):
+        Ambisonics(per_band_scattering=True, **settings)
+
+
 def test_omni_traces_its_reference_with_the_rays_of_the_directions_rule(monkeypatch):
     """The reference of "omni" takes the ray count of the directions' rule, as that of "directional" does, and no
     directions to sort the rays by."""

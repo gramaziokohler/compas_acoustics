@@ -678,6 +678,20 @@ def test_energy_map_fixes_its_rays_seed_and_image_source_order():
     assert call("energy_map", _map_scene(), [[4, 3, 1.2]], survey=True)["n_rays"] == 20000
 
 
+def test_energy_map_warns_of_averaged_scattering_until_it_scatters_per_band():
+    from compas_acoustics import AcousticMaterial, AcousticObjectsLibrary, Scene
+
+    scene = Scene("map")
+    scene.add_acoustic_objects(AcousticObjectsLibrary.shoebox_room(6, 5, 3, materials=AcousticMaterial("facade", 0.3, [0.03, 0.03, 0.1, 0.3, 0.6, 0.79, 0.79])))
+    scene.add_source(Source("s", 1.5, 1.5, 1.6))
+    averaged = call("energy_map", scene, [[4, 3, 1.2]], survey=True, per_band_scattering=False)
+    assert averaged["warnings"] == []
+    averaged = call("energy_map", scene, [[4, 3, 1.2]])
+    assert [w for w in averaged["warnings"] if w.startswith("'facade' scatters differently") and "per_band_scattering=True" in w]
+    per_band = call("energy_map", scene, [[4, 3, 1.2]], per_band_scattering=True)
+    assert per_band["warnings"] == [] and per_band["spl_a"] != averaged["spl_a"]
+
+
 def test_energy_map_rejects_a_source_index_out_of_range():
     with pytest.raises(ValueError, match=r"No source at index 5; the scene has 1 source\(s\), 0 to 0\."):
         api.energy_map(_map_scene(), [[4, 3, 1.2]], source_index=5)

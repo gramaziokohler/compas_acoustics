@@ -22,6 +22,12 @@ namespace CompasAcoustics.Grasshopper
 
         protected SimulateComponent(string key) : base(key) { }
 
+        /// <summary>
+        /// Accuracy for speed where a material's scattering differs between the bands, off until chosen: every band's rays
+        /// scatter by its own value, up to 7 times slower. Also on Visualise Energy Map.
+        /// </summary>
+        internal static ToggleControl PerBandScattering => new("per_band_scattering", "Per-band scattering", Default: false);
+
         /// <summary>The worker's method name, which is also the key of its responses in the worker's result.</summary>
         protected abstract string Method { get; }
 

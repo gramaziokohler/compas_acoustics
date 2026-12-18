@@ -23,6 +23,7 @@ from compas_acoustics.room.raytracing import ray_traced_run
 from .base import SimulationContext
 from .base import SimulationMethod
 from .base import _seed
+from .base import _warn_if_scattering_is_averaged
 from .base import _warn_if_the_search_is_slow
 
 __all__ = ["Mono"]
@@ -35,12 +36,12 @@ class Mono(SimulationMethod):
     Parameters
     ----------
     image_source_order : int, default=3
-        Last image source order. With ``ray_tracing`` the rays also hold this order, the later ones and the
-        scattered energy (:mod:`compas_acoustics.room.raytracing`). The search cost grows steeply with the order
+        Last image source order. With ``ray_tracing`` the rays hold the later orders and the scattered energy of
+        every reflection (:mod:`compas_acoustics.room.raytracing`). The search cost grows steeply with the order
         (:func:`~compas_acoustics.simulation_methods.image_source_search_seconds`).
     ray_tracing : bool, default=True
         Materials without scattering coefficients scatter 0.05 in every band. Without it, the settings ``n_rays``
-        to ``seed`` raise ``ValueError`` when changed.
+        to ``seed`` and ``per_band_scattering`` raise ``ValueError`` when changed.
     air_absorption : bool, default=True
     n_rays : int, optional
         Per source; default :func:`~compas_acoustics.room.raytracing.default_rays`, from the room's volume (at least
@@ -61,6 +62,11 @@ class Mono(SimulationMethod):
         Whether the responses are peak-normalized views.
     air : AirConditions, optional
         Its speed of sound and, with ``air_absorption``, its ISO 9613-1 absorption; default ``AirConditions()``.
+    per_band_scattering : bool, default=False
+        Accuracy for speed where a material's scattering varies over the frequency bands. False traces the rays once:
+        they scatter in every band by the material's average over the bands, with a warning. True traces them once per
+        set of bands in which every material scatters alike, so every band scatters by its own coefficients, up to 7
+        times slower. Where no material's scattering varies, the responses and the time are the same.
 
     Examples
     --------
@@ -92,6 +98,7 @@ class Mono(SimulationMethod):
         "duration": None,
         "receiver_radius": 0.5,
         "seed": 42,
+        "per_band_scattering": False,
     }
 
     def __init__(
@@ -106,9 +113,17 @@ class Mono(SimulationMethod):
         seed: Union[bool, int] = True,
         normalize: bool = True,
         air: Optional[AirConditions] = None,
+        per_band_scattering: bool = False,
     ):
         seed = _seed(seed)
-        given = {"n_rays": n_rays, "energy_thres": energy_thres, "duration": duration, "receiver_radius": receiver_radius, "seed": seed}
+        given = {
+            "n_rays": n_rays,
+            "energy_thres": energy_thres,
+            "duration": duration,
+            "receiver_radius": receiver_radius,
+            "seed": seed,
+            "per_band_scattering": bool(per_band_scattering),
+        }
         if not ray_tracing:
             changed = sorted(k for k, v in given.items() if v != self._RAY_TRACING_DEFAULTS[k])
             if changed:
@@ -125,6 +140,7 @@ class Mono(SimulationMethod):
         self.seed = seed
         self.normalize = normalize
         self.air = air
+        self.per_band_scattering = bool(per_band_scattering)
 
     @property
     def generation(self) -> dict:
@@ -138,7 +154,7 @@ class Mono(SimulationMethod):
             "speed_of_sound": air_or_default(self.air).speed_of_sound,
         }
         if self.ray_tracing:
-            generation.update(n_rays=self.n_rays, energy_thres=self.energy_thres, duration=self.duration, receiver_radius=self.receiver_radius, seed=self.seed)
+            generation.update({name: getattr(self, name) for name in self._RAY_TRACING_DEFAULTS})
         return generation
 
     def compute(self, context: SimulationContext) -> dict:
@@ -166,6 +182,8 @@ class Mono(SimulationMethod):
             responses = image_source_rirs(context.geometry, sources, mic_positions, fs, max_order=self.image_source_order, air_absorption=self.air_absorption, air=self.air)
             return self._responses(context, responses, fs), None
 
+        if not self.per_band_scattering:
+            _warn_if_scattering_is_averaged(context.geometry)
         lengthen = self.duration is None if lengthen is None else lengthen
         duration = self.duration
         run = None
@@ -189,6 +207,7 @@ class Mono(SimulationMethod):
                     trace_duration=MAX_DURATION if lengthen else None,
                     earlier=run,
                     pool=pool,
+                    per_band_scattering=self.per_band_scattering,
                 )
                 rirs = self._responses(context, run.responses, fs)
                 length, longest = self._length_and_rt(rirs, fs)

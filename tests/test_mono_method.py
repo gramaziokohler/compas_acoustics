@@ -234,9 +234,33 @@ def test_the_search_warns_above_30_seconds_and_names_minutes_and_hours(monkeypat
 def test_the_search_estimate_grows_with_the_faces_the_order_and_the_receivers():
     from compas_acoustics.simulation_methods.base import image_source_search_seconds as seconds
 
-    assert seconds(190, 3, 4) == pytest.approx(4 * seconds(190, 3))
     assert seconds(190, 3) == pytest.approx(100 * seconds(190, 2))
-    assert seconds(380, 2) == pytest.approx(8 * seconds(190, 2))
+    assert seconds(380, 2) == pytest.approx(4 * seconds(190, 2))
+    # most of the work is the images themselves: ten receivers take two to three times as long as one
+    assert 2 < seconds(190, 3, 10) / seconds(190, 3) < 3
+    assert seconds(190, 3, 200) == pytest.approx(2 * seconds(190, 3, 100), rel=0.05)
+
+
+@pytest.mark.parametrize(
+    "faces, order, receivers, measured",
+    [
+        (21, 6, 1, 0.38),
+        (21, 7, 100, 79.1),
+        (42, 5, 1, 0.50),
+        (62, 5, 10, 23.4),
+        (102, 4, 100, 7.3),
+        (202, 3, 10, 0.58),
+        (408, 3, 1, 0.55),
+        (408, 3, 100, 6.4),
+        (798, 3, 10, 8.0),
+    ],
+)
+def test_the_search_estimate_is_within_four_times_of_timed_searches(faces, order, receivers, measured):
+    """Timed with pyroomacoustics 0.11 on an 18-core M5 Max: a room with a table, shoeboxes with boxes inside, drums
+    and an office."""
+    from compas_acoustics.simulation_methods.base import image_source_search_seconds
+
+    assert measured / 4 < image_source_search_seconds(faces, order, receivers) < 4 * measured
 
 
 def test_a_slow_image_source_search_warns_before_it_starts(monkeypatch):

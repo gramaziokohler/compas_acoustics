@@ -111,7 +111,18 @@ class EnergyMap(_PackageDtype, Data):
 
     @classmethod
     def from_scene(
-        cls, scene, points, source_index=None, n_rays=None, image_source_order=1, duration=None, air_absorption=True, seed=True, ray_spacing=1.0, survey=False
+        cls,
+        scene,
+        points,
+        source_index=None,
+        n_rays=None,
+        image_source_order=1,
+        duration=None,
+        air_absorption=True,
+        seed=True,
+        ray_spacing=1.0,
+        survey=False,
+        per_band_scattering=False,
     ) -> "EnergyMap":
         """The energy map of ``scene``'s sources at ``points``.
 
@@ -139,16 +150,23 @@ class EnergyMap(_PackageDtype, Data):
             point. The image sources are computed at every point. The package's choice: a run costs rays times
             receivers.
         survey : bool, default=False
-            True traces 20000 rays, whatever the room: a quick, rougher map for comparing designs. Not with ``n_rays``.
+            True traces 20000 rays, whatever the room: a quick, rougher map for comparing designs. Not with ``n_rays``
+            or ``per_band_scattering``.
+        per_band_scattering : bool, default=False
+            As in :class:`~compas_acoustics.simulation_methods.Mono`: every band scatters by its own coefficients, up to
+            7 times slower.
         """
         from compas_acoustics.room.geometry import RoomGeometry
         from compas_acoustics.room.raytracing import default_duration
         from compas_acoustics.simulation_methods.base import _seed
+        from compas_acoustics.simulation_methods.base import _warn_if_scattering_is_averaged
 
         if image_source_order < 1:
             raise ValueError(f"image_source_order must be 1 or more, got {image_source_order!r}")
         if survey and n_rays is not None:
             raise ValueError(f"a survey sets the ray count itself: pass survey=True or n_rays={n_rays!r}, not both")
+        if survey and per_band_scattering:
+            raise ValueError("a survey traces once for all bands: pass survey=True or per_band_scattering=True, not both")
         if source_index is None:
             sources = list(scene.sources)
         else:
@@ -163,6 +181,9 @@ class EnergyMap(_PackageDtype, Data):
         inside = np.array([geometry.is_inside(p) for p in points], dtype=bool)
         if not inside.all():
             warnings.warn(f"{int((~inside).sum())} of {len(points)} points are outside the room or inside an obstacle and are left out.", UserWarning, stacklevel=2)
+        # a survey is rough by choice
+        if not survey and not per_band_scattering:
+            _warn_if_scattering_is_averaged(geometry)
         if duration is None:
             duration = default_duration(geometry, air_absorption)
         bands = np.asarray(Defaults().DEFAULT_FREQUENCY_BANDS, dtype=float)
@@ -172,7 +193,7 @@ class EnergyMap(_PackageDtype, Data):
         fs = int(scene.sampling_rate)
         mapped = points[inside]
         receivers = mapped if ray_spacing is None else _ray_receivers(mapped, ray_spacing)
-        rays, bin_size = _ray_energy(geometry, sources, receivers, fs, image_source_order, duration, n_rays, air_absorption, _seed(seed), bands)
+        rays, bin_size = _ray_energy(geometry, sources, receivers, fs, image_source_order, duration, n_rays, air_absorption, _seed(seed), bands, per_band_scattering)
         if receivers is not mapped:
             rays = _interpolate(receivers, rays, mapped)
         early = _image_source_energy(geometry, sources, mapped, fs, image_source_order, air_absorption, bands, rays.shape[2], bin_size)
@@ -223,7 +244,7 @@ def _level_weights(source) -> np.ndarray:
     return np.array([10.0 ** ((spl + 20.0 * np.log10(4.0 * np.pi)) / 10.0) for spl in np.asarray(source.spl, dtype=float)])
 
 
-def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorption, seed, bands) -> np.ndarray:
+def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorption, seed, bands, per_band_scattering=False) -> np.ndarray:
     """The rays' energy past ``order`` at every microphone, weighted by each source's level, (m, b, bins), and the
     tracer's bin size in seconds."""
     from compas_acoustics.room.pra import source_to_pra
@@ -246,6 +267,7 @@ def _ray_energy(geometry, sources, mics, fs, order, duration, n_rays, air_absorp
         n_rays=n_rays,
         air_absorption=air_absorption,
         seed=seed,
+        per_band_scattering=per_band_scattering,
     )
     # one room's bands and bins for every histogram
     first = histograms[0][0]

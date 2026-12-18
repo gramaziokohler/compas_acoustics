@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using Rhino.Geometry;
@@ -107,13 +108,26 @@ namespace CompasAcoustics.Grasshopper.Tests
             Assert.Equal(v, faces[0].Select(i => corners[i]));
         }
 
+        [Theory]
+        [InlineData(false, false, false)]
+        [InlineData(false, true, true)]
+        [InlineData(true, false, false)]
+        // a survey is rough by choice and traces once
+        [InlineData(true, true, false)]
+        public void PerBandScattering_GoesToTheWorker_ButNotWithASurvey(bool survey, bool perBand, bool sent)
+        {
+            var settings = VisualiseEnergyMapComponent.Settings(1, survey, perBand);
+            Assert.Equal(new Dictionary<string, object?> { ["source_index"] = 1L, ["survey"] = survey, ["per_band_scattering"] = sent }, settings);
+            Assert.Null(VisualiseEnergyMapComponent.Settings(null, survey, perBand)["source_index"]);
+        }
+
         [Fact]
         public void TheComponent_TakesASurfaceAndItsSpacing_AndChoosesTheRestItself()
         {
             // the rays, the image source order and the seed are fixed: a map has no setting a user should tune but its grid, and
             // survey, a quick, rougher map
             var spec = ComponentSpec.Load("CA_Visualise_Energy_Map");
-            Assert.Equal(new[] { "scene", "mesh", "spacing", "source_idx", "frequency_bands", "range", "survey", "run" }, spec.Inputs.Select(p => p.Name));
+            Assert.Equal(new[] { "scene", "mesh", "spacing", "source_idx", "frequency_bands", "range", "survey", "per_band_scattering", "run" }, spec.Inputs.Select(p => p.Name));
             // a fine map: the rays keep their 1 m grid, the image sources and the interpolation take the points
             Assert.Equal(0.25, spec.Inputs.Single(p => p.Name == "spacing").Default);
             Assert.Equal(new[] { "mesh", "values", "colours" }, spec.Outputs.Select(p => p.Name));

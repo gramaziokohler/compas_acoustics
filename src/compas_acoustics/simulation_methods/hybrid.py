@@ -62,6 +62,7 @@ from compas_acoustics.source import Source
 from .base import SimulationContext
 from .base import SimulationMethod
 from .base import _seed
+from .base import _warn_if_scattering_is_averaged
 from .base import _warn_if_the_search_is_slow
 from .pra import Mono
 
@@ -126,6 +127,7 @@ class _HybridMethod(SimulationMethod):
         normalize=True,
         air=None,
         scattering=False,
+        per_band_scattering=False,
     ):
         if tail is not None and tail not in TAILS:
             raise ValueError(f"tail must be None or one of {TAILS}, not {tail!r}")
@@ -176,7 +178,10 @@ class _HybridMethod(SimulationMethod):
         if late_envelope is None:
             late_envelope = False if self.tail in ("eyring", "sabine", "target") else "omni"
         self.late_envelope = late_envelope
-        if n_rays is not None and (self.tail in ("eyring", "sabine", "target") or (self.tail == "reference" and late_envelope != "directional")):
+        traces_none = self.tail in ("eyring", "sabine", "target") or (self.tail == "reference" and late_envelope != "directional")
+        if per_band_scattering and traces_none:
+            raise ValueError(f"per_band_scattering sets how the method traces rays itself; with tail={self.tail!r} and late_envelope={late_envelope!r} it traces none")
+        if n_rays is not None and traces_none:
             raise ValueError(
                 "n_rays sets the rays the method traces itself, the reference of a ray_tracing tail or the directional "
                 f"histograms of a given reference; with tail={self.tail!r} and late_envelope={late_envelope!r} it traces none"
@@ -188,6 +193,7 @@ class _HybridMethod(SimulationMethod):
         self.normalize = normalize
         self.air = air
         self.scattering = bool(scattering)
+        self.per_band_scattering = bool(per_band_scattering)
         self.reference_rirs = None
         self.results = {}
 
@@ -240,6 +246,7 @@ class _HybridMethod(SimulationMethod):
             "late_envelope": self.late_envelope,
             "directional_absorption": self.directional_absorption,
             "scattering": self.scattering,
+            "per_band_scattering": self.per_band_scattering,
             "num_delays": self.num_delays,
             "histogram_rays": None,
             "seed": self.seed,
@@ -298,6 +305,8 @@ class _HybridMethod(SimulationMethod):
         from compas_acoustics.room.raytracing import directional_histograms
         from compas_acoustics.worker import jobs
 
+        if not self.per_band_scattering:
+            _warn_if_scattering_is_averaged(geometry)
         jobs.progress("directional histograms")
         tracer = Mono._RAY_TRACING_DEFAULTS
         n_rays = self._rays(room.get_volume(), float(room.c), grid)
@@ -317,6 +326,7 @@ class _HybridMethod(SimulationMethod):
             air=air,
             # the rays of a given Mono that finds its length itself run that long (Mono._run): these are then the same
             trace_duration=MAX_DURATION if isinstance(self.reference, Mono) and self.reference.duration is None else None,
+            per_band_scattering=self.per_band_scattering,
         )
         return histograms, n_rays
 
@@ -474,7 +484,16 @@ class _HybridMethod(SimulationMethod):
                 duration = max(duration, self.duration)
             volume_room = geometry.to_pra(context.sampling_rate, 0, air=air_or_default(self.air))
             n_rays = self._rays(volume_room.get_volume(), float(volume_room.c), grid)
-            method = Mono(self.image_source_order, ray_tracing=True, air_absorption=absorption, n_rays=n_rays, duration=duration, seed=self.seed, air=self.air)
+            method = Mono(
+                self.image_source_order,
+                ray_tracing=True,
+                air_absorption=absorption,
+                n_rays=n_rays,
+                duration=duration,
+                seed=self.seed,
+                air=self.air,
+                per_band_scattering=self.per_band_scattering,
+            )
             references, run = method._run(context, directions, lengthen=True)
             description = method.generation
         elif isinstance(self.reference, str):
@@ -605,6 +624,9 @@ _ENGINE_PARAMETERS = """
         Surface scattering after Ewert et al. (2025): each image keeps its specular part, ``prod sqrt(1 - s)``, in the
         early field; its scattered part, ``prod sqrt(s)``, enters the delay lines of its hemisphere through an allpass
         cascade. Both come from the one image source search.
+    per_band_scattering : bool, default=False
+        As in :class:`~compas_acoustics.simulation_methods.Mono`, for the traces that ``n_rays`` counts, and refused as it
+        is. Independent of ``scattering``; a given reference keeps its own setting.
 
     Attributes
     ----------
@@ -681,6 +703,7 @@ class Binaural(_HybridMethod):
         normalize=True,
         air=None,
         scattering=False,
+        per_band_scattering=False,
     ):
         hrtf = "ku100" if hrtf is None else hrtf
         if hrtf != "ku100" and not Path(hrtf).is_file():
@@ -702,6 +725,7 @@ class Binaural(_HybridMethod):
             normalize=normalize,
             air=air,
             scattering=scattering,
+            per_band_scattering=per_band_scattering,
         )
         self.hrtf = hrtf
         self._hrtf_set = None
@@ -776,6 +800,7 @@ class Ambisonics(_HybridMethod):
         normalize=True,
         air=None,
         scattering=False,
+        per_band_scattering=False,
     ):
         if normalization not in ("SN3D", "N3D"):
             raise ValueError(f"normalization must be 'SN3D' or 'N3D', not {normalization!r}")
@@ -798,6 +823,7 @@ class Ambisonics(_HybridMethod):
             normalize=normalize,
             air=air,
             scattering=scattering,
+            per_band_scattering=per_band_scattering,
         )
         self.sh_order = int(sh_order)
         self.normalization = normalization
